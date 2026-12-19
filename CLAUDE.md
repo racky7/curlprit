@@ -1,0 +1,34 @@
+# Curlprit
+
+API monitoring with evidence-first AI failure investigation.
+
+Planning docs live in `docs/`, which is **local only (gitignored)**: never link to them from
+committed files. Full plan: `docs/PLAN.md`. v1 requirements: `docs/REQUIREMENTS.md`. Architecture: `docs/ARCHITECTURE.md`. **Current build plan (one-week v1.0 cut): `docs/WEEK1_PLAN.md`.**
+
+## Stack
+
+Bun workspaces + Vite+ (`vp`: dev, check, test; oxlint + oxfmt). React + shadcn/ui + Tailwind v4
+(`apps/web`), Hono on Bun (`apps/server`), Better Auth (email/password, sign-up disabled, one Owner),
+Postgres + Drizzle (`packages/db`), pg-boss (`apps/worker`). Logging via `@curlprit/log` (no `console`).
+Not decided yet: the chaos target API and a shared pure-logic package. Don't add them without asking.
+
+## Commands
+
+- `vp run dev`: all apps (web :5190, server :4100, worker)
+- `vp check`: format, lint, typecheck · `vp fmt`: format · `vp test run`: tests
+- `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: Owner account
+- Env: one `.env` at the repo root (copy `.env.example`); every app loads it.
+- Tests import from `vite-plus/test`. Run `vp check` and `vp test run` before calling work done.
+
+## Context
+
+- Portfolio project for backend-focused full-stack roles. Favor depth, tests and clear
+  design decisions over feature count. Protect the v1 "Out" list in the plan.
+- Every milestone should end in something demo-able.
+
+## Principles
+
+- Facts come from code (diffs, timings, correlations); the AI explains and ranks them, with
+  evidence links. Never send unmasked secrets to the model.
+- Keep infra minimal: Postgres for data and jobs (pg-boss); no Redis unless justified.
+- Record significant decisions as ADRs in `adr/` at the repo root (committed, unlike `docs/`).

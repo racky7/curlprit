@@ -1,0 +1,55 @@
+import { defineConfig } from 'vite-plus'
+
+const apps = ['@curlprit/server', '@curlprit/worker', '@curlprit/web']
+
+export default defineConfig({
+  run: {
+    tasks: {
+      dev: {
+        command: `vp run ${apps.map((app) => `-F ${app}`).join(' ')} --parallel dev`,
+        cache: false,
+      },
+      'dev:server': { command: 'vp run -F @curlprit/server --fail-if-no-match dev', cache: false },
+      'dev:worker': { command: 'vp run -F @curlprit/worker --fail-if-no-match dev', cache: false },
+      'dev:web': { command: 'vp run -F @curlprit/web --fail-if-no-match dev', cache: false },
+    },
+  },
+  fmt: {
+    semi: false,
+    singleQuote: true,
+    trailingComma: 'all',
+    printWidth: 100,
+    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**'],
+    sortImports: {
+      order: 'asc',
+      ignoreCase: true,
+      newlinesBetween: true,
+      internalPattern: ['@/', '@curlprit/'],
+      groups: [
+        ['value-builtin', 'type-builtin'],
+        ['value-external', 'type-external'],
+        ['value-internal', 'type-internal'],
+        [
+          'value-parent',
+          'type-parent',
+          'value-sibling',
+          'type-sibling',
+          'value-index',
+          'type-index',
+        ],
+        'unknown',
+      ],
+    },
+  },
+  lint: {
+    jsPlugins: [{ name: 'vite-plus', specifier: 'vite-plus/oxlint-plugin' }],
+    rules: {
+      'vite-plus/prefer-vite-plus-imports': 'error',
+      // Use @curlprit/log: structured JSON logs (NFR-5.1).
+      'no-console': 'error',
+      'no-unused-vars': 'error',
+    },
+    options: { typeAware: true, typeCheck: true },
+    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**'],
+  },
+})

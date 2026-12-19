@@ -1,0 +1,242 @@
+@import 'tailwindcss';
+@import 'tw-animate-css'; /* remove if you don't use shadcn's animation package */
+
+@custom-variant dark (&:is(.dark *));
+
+/* ---------- Tokens: light ---------- */
+:root {
+  /* IBM Plex, loaded with @fontsource in main.tsx (this app uses Vite, not next/font) */
+  --font-plex-sans: 'IBM Plex Sans';
+  --font-plex-mono: 'IBM Plex Mono';
+
+  --radius: 0.5rem; /* card 8 · control 6 · tag 4 (derived below) */
+
+  /* shadcn core */
+  --background: #f6f5f1;
+  --foreground: #1c1b18;
+  --card: #ffffff;
+  --card-foreground: #1c1b18;
+  --popover: #ffffff;
+  --popover-foreground: #1c1b18;
+  --primary: #1c1b18;
+  --primary-foreground: #ffffff;
+  --secondary: #efede6;
+  --secondary-foreground: #1c1b18;
+  --muted: #efede6;
+  --muted-foreground: #6b675e; /* tertiary text, 4.9:1 on background */
+  --accent: #efede6;
+  --accent-foreground: #1c1b18;
+  --destructive: #b3261e;
+  --border: #dcd9cf;
+  --input: #b9b5a8; /* control borders are one step stronger than card borders */
+  --ring: #2f5fd0;
+
+  /* secondary text, between foreground and muted-foreground */
+  --foreground-2: #4f4c45;
+
+  /* evidence: exhibit chips, selected evidence card, secrets, demo banner. Nothing else. */
+  --evidence: #f5e6b8;
+  --evidence-border: #b8901f;
+  --evidence-foreground: #553f00;
+
+  /* status: always pair with an icon and a text label */
+  --ok: #17663a;
+  --ok-bg: #e2f2e7;
+  --bad: #b3261e;
+  --bad-bg: #fbe8e6;
+  --warn: #8f4400;
+  --warn-bg: #fdecd6;
+  --off: #55524a;
+  --off-bg: #e9e7e0;
+  --info: #1d55b5;
+  --info-bg: #e5edfb;
+
+  /* timing phases: same in both themes and on every chart */
+  --timing-dns: #8b7fe0;
+  --timing-tcp: #3f93dd;
+  --timing-tls: #26a69a;
+  --timing-ttfb: #e09a2b;
+  --timing-download: #d1619b;
+
+  /* shadcn chart + sidebar slots */
+  --chart-1: var(--timing-dns);
+  --chart-2: var(--timing-tcp);
+  --chart-3: var(--timing-tls);
+  --chart-4: var(--timing-ttfb);
+  --chart-5: var(--timing-download);
+  --sidebar: #f6f5f1;
+  --sidebar-foreground: #4f4c45;
+  --sidebar-primary: #1c1b18;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #efede6;
+  --sidebar-accent-foreground: #1c1b18;
+  --sidebar-border: #dcd9cf;
+  --sidebar-ring: #2f5fd0;
+}
+
+/* ---------- Tokens: dark ---------- */
+.dark {
+  --background: #111210;
+  --foreground: #ecebe6;
+  --card: #191a17;
+  --card-foreground: #ecebe6;
+  --popover: #191a17;
+  --popover-foreground: #ecebe6;
+  --primary: #ecebe6;
+  --primary-foreground: #141412;
+  --secondary: #232420;
+  --secondary-foreground: #ecebe6;
+  --muted: #232420;
+  --muted-foreground: #96948b;
+  --accent: #232420;
+  --accent-foreground: #ecebe6;
+  --destructive: #ff8f85;
+  --border: #30312c;
+  --input: #55564e;
+  --ring: #8ab4ff;
+
+  --foreground-2: #b9b7ae;
+
+  --evidence: #3a3013;
+  --evidence-border: #9a7f2b;
+  --evidence-foreground: #f2d77e;
+
+  --ok: #6fd08f;
+  --ok-bg: #14301f;
+  --bad: #ff8f85;
+  --bad-bg: #3a1a17;
+  --warn: #ffb866;
+  --warn-bg: #38260f;
+  --off: #b9b7ae;
+  --off-bg: #2a2b27;
+  --info: #8ab4ff;
+  --info-bg: #16264a;
+
+  --sidebar: #111210;
+  --sidebar-foreground: #b9b7ae;
+  --sidebar-primary: #ecebe6;
+  --sidebar-primary-foreground: #141412;
+  --sidebar-accent: #232420;
+  --sidebar-accent-foreground: #ecebe6;
+  --sidebar-border: #30312c;
+  --sidebar-ring: #8ab4ff;
+}
+
+/* ---------- Expose tokens to Tailwind (bg-card, text-ok, border-evidence-border, fill-timing-ttfb …) ---------- */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-foreground-2: var(--foreground-2);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-evidence: var(--evidence);
+  --color-evidence-border: var(--evidence-border);
+  --color-evidence-foreground: var(--evidence-foreground);
+
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-bad: var(--bad);
+  --color-bad-bg: var(--bad-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-off: var(--off);
+  --color-off-bg: var(--off-bg);
+  --color-info: var(--info);
+  --color-info-bg: var(--info-bg);
+
+  --color-timing-dns: var(--timing-dns);
+  --color-timing-tcp: var(--timing-tcp);
+  --color-timing-tls: var(--timing-tls);
+  --color-timing-ttfb: var(--timing-ttfb);
+  --color-timing-download: var(--timing-download);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) - 4px); /* 4  tag */
+  --radius-md: calc(var(--radius) - 2px); /* 6  button, input */
+  --radius-lg: var(--radius); /* 8  card */
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Type scale used in the design: 12 small/mono · 13 body · 14 section · 20 page title · 28 display */
+@theme {
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 0.875rem;
+  --text-base--line-height: 1.5;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.25;
+  --text-3xl: 1.75rem;
+  --text-3xl--line-height: 1.2;
+}
+
+/* ---------- Base ---------- */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans text-sm antialiased;
+  }
+  h1 {
+    @apply text-xl font-semibold tracking-[-0.01em];
+  }
+  h2 {
+    @apply text-base font-semibold;
+  }
+  h3 {
+    @apply text-sm font-semibold;
+  }
+  code,
+  pre,
+  kbd {
+    @apply font-mono text-xs;
+  }
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

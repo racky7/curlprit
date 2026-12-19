@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.next/
+coverage/
+.DS_Store
+
+# Local planning docs (not part of the repo)
+docs/
+
+# Dependencies and build output for all workspaces
+**/node_modules/
+**/dist/
