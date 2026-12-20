@@ -13,3 +13,6 @@ docs/
 # Dependencies and build output for all workspaces
 **/node_modules/
 **/dist/
+
+# TanStack Router plugin cache
+.tanstack/

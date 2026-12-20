@@ -7,14 +7,14 @@ committed files. Full plan: `docs/PLAN.md`. v1 requirements: `docs/REQUIREMENTS.
 
 ## Stack
 
-Bun workspaces + Vite+ (`vp`: dev, check, test; oxlint + oxfmt). React + shadcn/ui + Tailwind v4
-(`apps/web`), Hono on Bun (`apps/server`), Better Auth (email/password, sign-up disabled, one Owner),
+Bun workspaces + Vite+ (`vp`: dev, check, test; oxlint + oxfmt). React + shadcn/ui + Tailwind v4 +
+TanStack Router (file-based, `src/routes`) + TanStack Query (`src/queries`) (`apps/client`; layout in `adr/0001`), Hono on Bun (`apps/server`), Better Auth (email/password, sign-up disabled, one Owner),
 Postgres + Drizzle (`packages/db`), pg-boss (`apps/worker`). Logging via `@curlprit/log` (no `console`).
 Not decided yet: the chaos target API and a shared pure-logic package. Don't add them without asking.
 
 ## Commands
 
-- `vp run dev`: all apps (web :5190, server :4100, worker)
+- `vp run dev`: all apps (client :5190, server :4100, worker)
 - `vp check`: format, lint, typecheck · `vp fmt`: format · `vp test run`: tests
 - `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: Owner account
 - Env: one `.env` at the repo root (copy `.env.example`); every app loads it.

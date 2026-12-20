@@ -17,7 +17,7 @@ cp .env.example .env            # then set the secrets
 createdb curlprit               # then set DATABASE_URL in .env
 bun run db:migrate
 bun run seed:owner              # creates the Owner from OWNER_EMAIL / OWNER_PASSWORD
-vp run dev                      # web :5190 · API :4100 · worker
+vp run dev                      # client :5190 · API :4100 · worker
 ```
 
 | Command               | What it does                                          |
@@ -31,7 +31,7 @@ vp run dev                      # web :5190 · API :4100 · worker
 
 | Path           | Contents                                                            |
 | -------------- | ------------------------------------------------------------------- |
-| `apps/web`     | React + shadcn/ui + Tailwind v4, built with Vite+                   |
+| `apps/client`  | React + shadcn/ui + Tailwind v4, built with Vite+                   |
 | `apps/server`  | Hono API on Bun, Better Auth                                        |
 | `apps/worker`  | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
 | `packages/db`  | Drizzle schema, migrations and client                               |

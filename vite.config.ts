@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite-plus'
 
-const apps = ['@curlprit/server', '@curlprit/worker', '@curlprit/web']
+const apps = ['@curlprit/server', '@curlprit/worker', '@curlprit/client']
 
 export default defineConfig({
   run: {
@@ -11,7 +11,7 @@ export default defineConfig({
       },
       'dev:server': { command: 'vp run -F @curlprit/server --fail-if-no-match dev', cache: false },
       'dev:worker': { command: 'vp run -F @curlprit/worker --fail-if-no-match dev', cache: false },
-      'dev:web': { command: 'vp run -F @curlprit/web --fail-if-no-match dev', cache: false },
+      'dev:client': { command: 'vp run -F @curlprit/client --fail-if-no-match dev', cache: false },
     },
   },
   fmt: {
@@ -19,7 +19,7 @@ export default defineConfig({
     singleQuote: true,
     trailingComma: 'all',
     printWidth: 100,
-    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**'],
+    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**', '**/routeTree.gen.ts'],
     sortImports: {
       order: 'asc',
       ignoreCase: true,
@@ -50,6 +50,6 @@ export default defineConfig({
       'no-unused-vars': 'error',
     },
     options: { typeAware: true, typeCheck: true },
-    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**'],
+    ignorePatterns: ['**/drizzle/**', '**/dist/**', 'docs/**', '**/routeTree.gen.ts'],
   },
 })

@@ -34,5 +34,5 @@ const routes = new Hono<{ Variables: Variables }>()
 
 export const app = routes
 
-/** Imported by the web app for an end-to-end typed client (`hc<AppType>`). */
+/** Imported by the client app for an end-to-end typed client (`hc<AppType>`). */
 export type AppType = typeof routes
