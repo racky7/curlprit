@@ -5,6 +5,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -35,38 +36,33 @@ export default function UserMenu({ user }: UserMenuProps) {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <SidebarMenuButton size="lg" tooltip={label}>
-          <Avatar className="size-8 rounded-md">
-            <AvatarFallback className="rounded-md text-xs">{initials(label)}</AvatarFallback>
-          </Avatar>
-          <div className="grid flex-1 text-left leading-tight">
-            <span className="truncate font-medium">{label}</span>
-            <span className="text-muted-foreground truncate text-xs">{email}</span>
-          </div>
-          <ChevronsUpDown className="ml-auto" aria-hidden />
-        </SidebarMenuButton>
+      <DropdownMenuTrigger render={<SidebarMenuButton size="lg" tooltip={label} />}>
+        <Avatar className="size-8 rounded-md">
+          <AvatarFallback className="rounded-md text-xs">{initials(label)}</AvatarFallback>
+        </Avatar>
+        <div className="grid flex-1 text-left leading-tight">
+          <span className="truncate font-medium">{label}</span>
+          <span className="text-muted-foreground truncate text-xs">{email}</span>
+        </div>
+        <ChevronsUpDown className="ml-auto" aria-hidden />
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        className="w-(--radix-dropdown-menu-trigger-width)"
-      >
-        <DropdownMenuLabel className="text-muted-foreground truncate text-xs font-normal">
-          {email}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/profile">
+      <DropdownMenuContent side="top" align="start" className="w-(--anchor-width)">
+        {/* Base UI labels belong to a group: the email labels the account items under it. */}
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="text-muted-foreground truncate text-xs font-normal">
+            {email}
+          </DropdownMenuLabel>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem render={<Link to="/profile" />}>
             <UserRound aria-hidden />
             Profile
-          </Link>
-        </DropdownMenuItem>
-        <ThemeOptions />
+          </DropdownMenuItem>
+          <ThemeOptions />
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={signOutMutation.isPending}
-          onSelect={() => signOutMutation.mutate()}
+          onClick={() => signOutMutation.mutate()}
         >
           <LogOut aria-hidden />
           {signOutMutation.isPending ? 'Signing out…' : 'Sign out'}

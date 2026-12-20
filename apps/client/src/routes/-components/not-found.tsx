@@ -7,8 +7,8 @@ export default function NotFound() {
   return (
     <>
       <PageHeader title="Page not found" description="There's nothing at this address." />
-      <Button asChild variant="outline">
-        <Link to="/">Back to dashboard</Link>
+      <Button render={<Link to="/" />} nativeButton={false} variant="outline">
+        Back to dashboard
       </Button>
     </>
   )

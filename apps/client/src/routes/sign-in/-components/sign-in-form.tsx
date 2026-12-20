@@ -1,17 +1,16 @@
-import { useMutation } from '@tanstack/react-query'
 import { useRouter } from '@tanstack/react-router'
-import type { FormEvent } from 'react'
+import * as z from 'zod'
 
+import { formValidationLogic, submitErrorMessage, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { FieldGroup } from '@/components/ui/field'
 import { signInWithEmail } from '@/lib/auth-client'
 import { clearSessionQueries } from '@/queries/session'
 
-function textField(form: FormData, name: string): string {
-  const value = form.get(name)
-  return typeof value === 'string' ? value : ''
-}
+const signInSchema = z.object({
+  email: z.email('Enter a valid email'),
+  password: z.string().min(1, 'Enter your password'),
+})
 
 type SignInFormProps = {
   /** An in-app path to go to once signed in. */
@@ -20,47 +19,67 @@ type SignInFormProps = {
 
 export default function SignInForm({ redirectTo }: SignInFormProps) {
   const router = useRouter()
-  const signInMutation = useMutation({
-    mutationFn: signInWithEmail,
-    onSuccess: async () => {
+
+  const form = useAppForm({
+    defaultValues: { email: '', password: '' },
+    validationLogic: formValidationLogic,
+    validators: { onDynamic: signInSchema },
+    canSubmitWhenInvalid: true,
+    onSubmit: async ({ value, formApi }) => {
+      formApi.setErrorMap({ onSubmit: undefined })
+      try {
+        await signInWithEmail({ email: value.email.trim(), password: value.password })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Couldn't sign in. Try again."
+        formApi.setErrorMap({ onSubmit: { form: message, fields: {} } })
+        return
+      }
       clearSessionQueries()
       await router.navigate({ href: redirectTo, replace: true })
     },
   })
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const form = new FormData(event.currentTarget)
-    signInMutation.mutate({
-      email: textField(form, 'email'),
-      password: textField(form, 'password'),
-    })
-  }
-
   return (
-    <form className="grid gap-4" onSubmit={onSubmit}>
-      <div className="grid gap-2">
-        <Label htmlFor="email">Email</Label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="password">Password</Label>
-        <Input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          required
-        />
-      </div>
-      {signInMutation.error && (
-        <p role="alert" className="text-destructive text-sm">
-          {signInMutation.error.message}
-        </p>
-      )}
-      <Button type="submit" disabled={signInMutation.isPending}>
-        {signInMutation.isPending ? 'Signing in…' : 'Sign in'}
-      </Button>
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        void form.handleSubmit()
+      }}
+    >
+      <form.Subscribe selector={(state) => state.isSubmitting}>
+        {(isSubmitting) => (
+          <FieldGroup>
+            <form.AppField name="email">
+              {(field) => (
+                <field.TextField
+                  label="Email"
+                  type="email"
+                  autoComplete="email"
+                  disabled={isSubmitting}
+                />
+              )}
+            </form.AppField>
+            <form.AppField name="password">
+              {(field) => <field.PasswordField label="Password" disabled={isSubmitting} />}
+            </form.AppField>
+            <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+              {(submitError) => {
+                const message = submitErrorMessage(submitError)
+                return message ? (
+                  <p role="alert" className="text-destructive text-sm">
+                    {message}
+                  </p>
+                ) : null
+              }}
+            </form.Subscribe>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
+            </Button>
+          </FieldGroup>
+        )}
+      </form.Subscribe>
     </form>
   )
 }
