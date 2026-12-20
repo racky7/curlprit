@@ -23,11 +23,13 @@ function NavItemButton({ item }: { item: NavItem }) {
   const isActive = isNavActive(item, pathname)
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
-        <Link to={item.to} aria-current={isActive ? 'page' : undefined}>
-          <item.icon aria-hidden />
-          <span>{item.title}</span>
-        </Link>
+      <SidebarMenuButton
+        render={<Link to={item.to} aria-current={isActive ? 'page' : undefined} />}
+        isActive={isActive}
+        tooltip={item.title}
+      >
+        <item.icon aria-hidden />
+        <span>{item.title}</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
   )

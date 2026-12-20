@@ -16,11 +16,9 @@ function DashboardPage() {
         title="Dashboard"
         description="Every check, its status, uptime and latency."
         actions={
-          <Button asChild>
-            <Link to="/checks/new">
-              <Plus aria-hidden />
-              New check
-            </Link>
+          <Button render={<Link to="/checks/new" />} nativeButton={false}>
+            <Plus aria-hidden />
+            New check
           </Button>
         }
       />
