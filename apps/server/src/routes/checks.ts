@@ -5,7 +5,7 @@ import type { Db } from '@curlprit/db'
 import { createCheckSchema, updateCheckSchema } from '@curlprit/db/checks'
 
 import { invalidInput } from '../lib/invalid-input'
-import { requireOwner, type AppEnv } from '../lib/require-owner'
+import { requireSession, type AppEnv } from '../lib/require-session'
 import { validate } from '../lib/validate'
 import { createCheck, deleteCheck, getCheck, listChecks, updateCheck } from '../services/checks'
 
@@ -15,7 +15,7 @@ const NOT_FOUND = { error: 'Check not found' }
 /** Takes the database so tests can pass their own. */
 export function createChecksRoutes(db: Db) {
   return new Hono<AppEnv>()
-    .use(requireOwner)
+    .use(requireSession)
     .get('/', async (c) => c.json({ checks: await listChecks(db) }))
     .post('/', validate('json', createCheckSchema), async (c) =>
       c.json({ check: await createCheck(db, c.req.valid('json')) }, 201),

@@ -6,7 +6,7 @@ import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import type { Session } from '../lib/auth'
 import { handleError } from '../lib/handle-error'
-import type { AppEnv } from '../lib/require-owner'
+import type { AppEnv } from '../lib/require-session'
 import { createChecksRoutes } from './checks'
 
 const { db, close } = createDb(testDatabaseUrl(), { max: 2 })

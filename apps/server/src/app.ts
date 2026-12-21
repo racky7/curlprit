@@ -6,7 +6,7 @@ import { auth } from './lib/auth'
 import { db } from './lib/db'
 import { env } from './lib/env'
 import { handleError } from './lib/handle-error'
-import type { AppEnv } from './lib/require-owner'
+import type { AppEnv } from './lib/require-session'
 import { createChecksRoutes } from './routes/checks'
 
 const routes = new Hono<AppEnv>()
