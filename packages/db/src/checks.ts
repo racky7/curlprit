@@ -45,10 +45,12 @@ export const httpConfigSchema = z
     error: "This method can't have a body",
   })
 
+const STATUS_ERROR = 'Enter a status code from 100 to 599'
+
 const statusAssertionSchema = z.object({
   source: z.literal('status'),
   operator: z.enum(['equals', 'not_equals']),
-  value: z.int().min(100).max(599),
+  value: z.int(STATUS_ERROR).min(100, STATUS_ERROR).max(599, STATUS_ERROR),
 })
 
 const jsonAssertionBase = {
@@ -77,14 +79,22 @@ export const assertionSchema = z.discriminatedUnion('source', [
 ])
 
 const { nameLength, intervalSeconds, timeoutMs } = CHECK_LIMITS
+const TIMEOUT_ERROR = `Enter a whole number from ${timeoutMs.min} to ${timeoutMs.max} milliseconds`
 
 /** No defaults here: Zod applies them to optional fields too, so an edit would reset them. */
 const commonFields = {
-  name: z.string().trim().min(1, 'Enter a name').max(nameLength.max),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter a name')
+    .max(nameLength.max, `Use ${nameLength.max} characters or fewer`),
   /** Empty means the default expectation: a 2xx status within the timeout. */
   assertions: z.array(assertionSchema),
   intervalSeconds: z.int().min(intervalSeconds.min).max(intervalSeconds.max),
-  timeoutMs: z.int().min(timeoutMs.min).max(timeoutMs.max),
+  timeoutMs: z
+    .int(TIMEOUT_ERROR)
+    .min(timeoutMs.min, TIMEOUT_ERROR)
+    .max(timeoutMs.max, TIMEOUT_ERROR),
   isActive: z.boolean(),
 }
 

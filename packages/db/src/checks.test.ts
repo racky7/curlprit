@@ -61,6 +61,27 @@ describe('createCheckSchema', () => {
   })
 })
 
+describe('messages people see for out-of-range values', () => {
+  const messages = (input: unknown) =>
+    createCheckSchema.safeParse(input).error?.issues.map(({ message }) => message)
+
+  test('name', () => {
+    expect(messages({ ...valid, name: 'a'.repeat(201) })).toEqual(['Use 200 characters or fewer'])
+  })
+
+  test.each([Number.NaN, 0, 1_000.5, 30_001])('timeout of %s', (timeoutMs) => {
+    expect(messages({ ...valid, timeoutMs })).toEqual([
+      'Enter a whole number from 1000 to 30000 milliseconds',
+    ])
+  })
+
+  test.each([Number.NaN, 99, 200.5, 600])('status of %s', (value) => {
+    expect(messages(withAssertion({ source: 'status', operator: 'equals', value }))).toEqual([
+      'Enter a status code from 100 to 599',
+    ])
+  })
+})
+
 describe('http config', () => {
   test('accepts only http and https URLs', () => {
     expect(accepts(withConfig({ url: 'http://localhost:4100/api/health' }))).toBe(true)
