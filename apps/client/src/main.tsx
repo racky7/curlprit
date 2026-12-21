@@ -4,6 +4,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 
 import { ThemeProvider } from '@/components/theme-provider'
+import { Toaster } from '@/components/ui/toast'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { queryClient } from '@/lib/query'
 import '@fontsource/ibm-plex-sans/400.css'
@@ -30,7 +31,7 @@ declare module '@tanstack/react-router' {
     router: typeof router
   }
   interface StaticDataRouteOption {
-    /** Breadcrumb label. Routes without one are left out of the breadcrumbs. */
+    /** Breadcrumb label. Routes without one are left out, unless their loader returns a `crumb`. */
     crumb?: string
   }
 }
@@ -43,7 +44,9 @@ createRoot(rootElement).render(
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <TooltipProvider>
-          <RouterProvider router={router} />
+          <Toaster>
+            <RouterProvider router={router} />
+          </Toaster>
         </TooltipProvider>
       </ThemeProvider>
     </QueryClientProvider>
