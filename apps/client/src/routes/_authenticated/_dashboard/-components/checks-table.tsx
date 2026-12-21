@@ -13,7 +13,6 @@ import {
 } from '@tanstack/react-table'
 import { ArrowDown, ArrowUp, ChevronsUpDown, Search } from 'lucide-react'
 
-import CheckStatus from '@/components/check-status'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -27,6 +26,8 @@ import {
 } from '@/components/ui/table'
 import { formatInterval } from '@/lib/check-format'
 import type { Check } from '@/queries/checks'
+
+import CheckStatus from './check-status'
 
 const features = tableFeatures({
   columnFilteringFeature,
