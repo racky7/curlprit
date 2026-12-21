@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 import { defineConfig } from 'vite-plus'
 
 const apps = ['@curlprit/server', '@curlprit/worker', '@curlprit/client']
@@ -13,6 +15,10 @@ export default defineConfig({
       'dev:worker': { command: 'vp run -F @curlprit/worker --fail-if-no-match dev', cache: false },
       'dev:client': { command: 'vp run -F @curlprit/client --fail-if-no-match dev', cache: false },
     },
+  },
+  // The client's `@/` alias, for its tests: they run from this config, not the client's own.
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./apps/client/src', import.meta.url)) },
   },
   test: {
     // Creates and migrates the Postgres database that integration tests use.

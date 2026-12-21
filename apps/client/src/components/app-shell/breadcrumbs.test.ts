@@ -14,6 +14,16 @@ describe('crumbsFromMatches', () => {
     ])
   })
 
+  test("prefers a crumb from the route's loader, once it has loaded", () => {
+    const check = match('/checks/c1', 'Check')
+    expect(crumbsFromMatches([{ ...check, loaderData: { crumb: 'Health check' } }])).toEqual([
+      { label: 'Health check', to: '/checks/c1' },
+    ])
+    expect(crumbsFromMatches([{ ...check, loaderData: undefined }])).toEqual([
+      { label: 'Check', to: '/checks/c1' },
+    ])
+  })
+
   test('skips routes without a crumb', () => {
     expect(crumbsFromMatches([match('/'), match('/x', '')])).toEqual([])
   })
