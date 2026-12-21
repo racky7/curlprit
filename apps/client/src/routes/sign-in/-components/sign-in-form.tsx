@@ -1,4 +1,5 @@
 import { useRouter } from '@tanstack/react-router'
+import { CircleAlert } from 'lucide-react'
 import * as z from 'zod'
 
 import { formValidationLogic, submitErrorMessage, useAppForm } from '@/components/form'
@@ -50,7 +51,7 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
     >
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => (
-          <FieldGroup>
+          <FieldGroup className="gap-6">
             <form.AppField name="email">
               {(field) => (
                 <field.TextField
@@ -68,13 +69,18 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
               {(submitError) => {
                 const message = submitErrorMessage(submitError)
                 return message ? (
-                  <p role="alert" className="text-destructive text-sm">
+                  <p
+                    role="alert"
+                    className="bg-bad-bg text-bad flex items-start gap-2 rounded-md px-3 py-2"
+                  >
+                    <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     {message}
                   </p>
                 ) : null
               }}
             </form.Subscribe>
-            <Button type="submit" disabled={isSubmitting}>
+            {/* bg-clip-border: fill the transparent border so the button lines up with the inputs. */}
+            <Button type="submit" disabled={isSubmitting} className="bg-clip-border">
               {isSubmitting ? 'Signing in…' : 'Sign in'}
             </Button>
           </FieldGroup>
