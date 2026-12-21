@@ -18,7 +18,8 @@ Not decided yet: the chaos target API and a shared pure-logic package. Don't add
 - `vp check`: format, lint, typecheck · `vp fmt`: format · `vp test run`: tests
 - `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: Owner account
 - Env: one `.env` at the repo root (copy `.env.example`); every app loads it.
-- Tests import from `vite-plus/test`. Run `vp check` and `vp test run` before calling work done.
+- Tests import from `vite-plus/test`. They need Postgres running and use `TEST_DATABASE_URL` (created and
+  migrated automatically; the name must end in `_test`). Run `vp check` and `vp test run` before calling work done.
 
 ## Context
 

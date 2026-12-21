@@ -24,7 +24,7 @@ vp run dev                      # client :5190 · API :4100 · worker
 | --------------------- | ----------------------------------------------------- |
 | `vp check`            | Format check, lint (oxlint, type-aware) and typecheck |
 | `vp fmt`              | Format with oxfmt                                     |
-| `vp test run`         | Run tests                                             |
+| `vp test run`         | Run tests; needs Postgres running                     |
 | `bun run db:generate` | Generate a Drizzle migration after schema changes     |
 
 ## Layout

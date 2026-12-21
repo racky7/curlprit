@@ -14,6 +14,10 @@ export default defineConfig({
       'dev:client': { command: 'vp run -F @curlprit/client --fail-if-no-match dev', cache: false },
     },
   },
+  test: {
+    // Creates and migrates the Postgres database that integration tests use.
+    globalSetup: ['./packages/db/test/global-setup.ts'],
+  },
   fmt: {
     semi: false,
     singleQuote: true,

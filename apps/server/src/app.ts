@@ -2,13 +2,14 @@ import { sql as rawSql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 
-import { auth, type Session } from './lib/auth'
+import { auth } from './lib/auth'
 import { db } from './lib/db'
 import { env } from './lib/env'
+import { handleError } from './lib/handle-error'
+import type { AppEnv } from './lib/require-owner'
+import { createChecksRoutes } from './routes/checks'
 
-type Variables = { session: Session | null }
-
-const routes = new Hono<{ Variables: Variables }>()
+const routes = new Hono<AppEnv>()
   .use('/api/*', cors({ origin: env.WEB_ORIGIN, credentials: true }))
   // Better Auth handles its own routes; registered before the session lookup below.
   .on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
@@ -31,8 +32,9 @@ const routes = new Hono<{ Variables: Variables }>()
       user: { id: session.user.id, email: session.user.email, name: session.user.name },
     })
   })
+  .route('/api/checks', createChecksRoutes(db))
 
-export const app = routes
+export const app = routes.onError(handleError)
 
 /** Imported by the client app for an end-to-end typed client (`hc<AppType>`). */
 export type AppType = typeof routes

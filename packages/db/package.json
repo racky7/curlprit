@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./checks": "./src/checks.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./test-database": "./src/test-database.ts"
   },
   "scripts": {
     "check": "vp check",

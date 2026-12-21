@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { createCheckSchema } from './checks'
+import { createCheckSchema, updateCheckSchema } from './checks'
 
 const valid = {
   name: 'Health check',
@@ -133,5 +133,23 @@ describe('assertions', () => {
     })
     expect(accepts(head({ source: 'status', operator: 'equals', value: 200 }))).toBe(true)
     expect(accepts(head({ source: 'json', path: '$', operator: 'equals', value: 1 }))).toBe(false)
+  })
+})
+
+describe('updateCheckSchema', () => {
+  test('keeps only what was sent, without filling in defaults', () => {
+    expect(updateCheckSchema.parse({ isActive: false })).toEqual({ isActive: false })
+    expect(updateCheckSchema.parse({ name: ' New name ' })).toEqual({ name: 'New name' })
+  })
+
+  test('rejects an empty edit, unknown fields and a change of type', () => {
+    expect(updateCheckSchema.safeParse({}).success).toBe(false)
+    expect(updateCheckSchema.safeParse({ colour: 'red' }).success).toBe(false)
+    expect(updateCheckSchema.safeParse({ type: 'http' }).success).toBe(false)
+  })
+
+  test('applies the same field rules as create', () => {
+    expect(updateCheckSchema.safeParse({ intervalSeconds: 5 }).success).toBe(false)
+    expect(updateCheckSchema.safeParse({ name: ' ' }).success).toBe(false)
   })
 })

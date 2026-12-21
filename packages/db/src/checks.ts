@@ -78,19 +78,27 @@ export const assertionSchema = z.discriminatedUnion('source', [
 
 const { nameLength, intervalSeconds, timeoutMs } = CHECK_LIMITS
 
+/** No defaults here: Zod applies them to optional fields too, so an edit would reset them. */
 const commonFields = {
   name: z.string().trim().min(1, 'Enter a name').max(nameLength.max),
   /** Empty means the default expectation: a 2xx status within the timeout. */
-  assertions: z.array(assertionSchema).default([]),
+  assertions: z.array(assertionSchema),
   intervalSeconds: z.int().min(intervalSeconds.min).max(intervalSeconds.max),
-  timeoutMs: z.int().min(timeoutMs.min).max(timeoutMs.max).default(timeoutMs.default),
-  isActive: z.boolean().default(true),
+  timeoutMs: z.int().min(timeoutMs.min).max(timeoutMs.max),
+  isActive: z.boolean(),
+}
+
+const createFields = {
+  ...commonFields,
+  assertions: commonFields.assertions.default([]),
+  timeoutMs: commonFields.timeoutMs.default(timeoutMs.default),
+  isActive: commonFields.isActive.default(true),
 }
 
 /** Everything needed to create a check. A new check type adds a member to this union. */
 export const createCheckSchema = z
   .discriminatedUnion('type', [
-    z.object({ ...commonFields, type: z.literal('http'), config: httpConfigSchema }),
+    z.object({ ...createFields, type: z.literal('http'), config: httpConfigSchema }),
   ])
   .refine((check) => check.timeoutMs <= check.intervalSeconds * 1000, {
     path: ['timeoutMs'],
@@ -102,6 +110,19 @@ export const createCheckSchema = z
     { path: ['assertions'], error: 'HEAD responses have no body to assert on' },
   )
 
+/**
+ * The fields an edit may change; `config` and `assertions` are replaced whole. Rules that span
+ * fields need the stored check too: merge the edit into it and validate with `createCheckSchema`.
+ */
+export const updateCheckSchema = z
+  .strictObject({ ...commonFields, config: httpConfigSchema })
+  .partial()
+  .refine((edit) => Object.keys(edit).length > 0, {
+    error: 'Send at least one field to change',
+    // Unknown fields are already reported, and leave the edit looking empty.
+    when: ({ issues }) => issues.length === 0,
+  })
+
 export type CheckType = (typeof CHECK_TYPES)[number]
 export type HttpConfig = z.output<typeof httpConfigSchema>
 export type CheckConfig = HttpConfig
@@ -110,6 +131,7 @@ export type Assertion = z.output<typeof assertionSchema>
 export type CreateCheckInput = z.input<typeof createCheckSchema>
 /** What to store, with defaults applied. */
 export type CreateCheck = z.output<typeof createCheckSchema>
+export type UpdateCheck = z.output<typeof updateCheckSchema>
 
 function isJson(text: string): boolean {
   try {
