@@ -1,37 +1,45 @@
 import { PgBoss } from 'pg-boss'
-import * as z from 'zod'
 
+import { createDb } from '@curlprit/db'
 import { createLogger } from '@curlprit/log'
 
-import { QUEUES, type RunCheckJob } from './queues'
-
-const env = z.object({ DATABASE_URL: z.url() }).parse(process.env)
+import { env } from './env'
+import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
+import { startScheduler } from './scheduler'
 
 const logger = createLogger({ service: 'worker' })
+const { db, close: closeDatabase } = createDb(env.DATABASE_URL)
 
 // Jobs live in Postgres (schema `pgboss`), so there is no Redis or separate broker (ADR: Postgres for everything).
 const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: 'pgboss' })
 boss.on('error', (error) => logger.error('pg-boss error', { err: error }))
 
 await boss.start()
-await boss.createQueue(QUEUES.runCheck)
+await setUpQueues(boss)
 
-// The runner lands on day 2 of the build plan; for now the worker only logs what it receives.
+// There is no runner yet: jobs are only logged, and their runs stay pending.
 await boss.work<RunCheckJob>(QUEUES.runCheck, async (jobs) => {
   for (const job of jobs) {
     logger.info('run-check received', { jobId: job.id, ...job.data })
   }
 })
 
-logger.info('worker started', { queues: Object.values(QUEUES) })
+const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
+
+logger.info('worker started', {
+  queues: Object.values(QUEUES),
+  tickSeconds: env.SCHEDULER_TICK_SECONDS,
+})
 
 let shuttingDown = false
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return
   shuttingDown = true
   logger.info('shutting down', { signal })
+  await scheduler.stop()
   // Stops fetching new jobs and waits for active ones to finish.
   await boss.stop({ graceful: true })
+  await closeDatabase()
   process.exit(0)
 }
 

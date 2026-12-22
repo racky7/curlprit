@@ -1,0 +1,18 @@
+import * as z from 'zod'
+
+const envSchema = z.object({
+  DATABASE_URL: z.url(),
+  /** How often the scheduler looks for due checks. */
+  SCHEDULER_TICK_SECONDS: z.coerce.number().positive().default(5),
+})
+
+export type Env = z.infer<typeof envSchema>
+
+/** Parsed once at startup; a missing or invalid variable stops the process with a clear message. */
+export const env: Env = (() => {
+  const result = envSchema.safeParse(process.env)
+  if (!result.success) {
+    throw new Error(`Invalid environment:\n${z.prettifyError(result.error)}`)
+  }
+  return result.data
+})()

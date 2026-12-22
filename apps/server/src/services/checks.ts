@@ -37,7 +37,16 @@ export function updateCheck(db: Db, id: string, edit: UpdateCheck): Promise<Upda
     const result = createCheckSchema.safeParse({ ...current, ...edit })
     if (!result.success) return { status: 'invalid', error: result.error }
 
-    const [updated] = await tx.update(check).set(result.data).where(eq(check.id, id)).returning()
+    // Otherwise a new interval would only apply after the next run, up to a day away.
+    const intervalChanged = result.data.intervalSeconds !== current.intervalSeconds
+    const resumed = result.data.isActive && !current.isActive
+    const nextRunAt = intervalChanged || resumed ? new Date() : current.nextRunAt
+
+    const [updated] = await tx
+      .update(check)
+      .set({ ...result.data, nextRunAt })
+      .where(eq(check.id, id))
+      .returning()
     if (!updated) throw new Error('Update returned no check')
     return { status: 'updated', check: updated }
   })
