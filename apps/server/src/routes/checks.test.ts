@@ -172,6 +172,40 @@ describe('edit', () => {
   })
 })
 
+describe('edit and the next run', () => {
+  const NEXT_RUN = '2030-01-01T00:00:00.000Z'
+
+  async function createScheduledCheck(overrides: object = {}) {
+    const { id } = await createCheck(overrides)
+    await db.update(schema.check).set({ nextRunAt: new Date(NEXT_RUN) })
+    return id
+  }
+
+  test.each([
+    ['changing the interval', {}, { intervalSeconds: 60 }],
+    ['resuming', { isActive: false }, { isActive: true }],
+  ])('%s makes the check due now', async (_name, stored, edit) => {
+    const id = await createScheduledCheck(stored)
+    const before = Date.now()
+    const { body } = await request('PATCH', `/${id}`, edit)
+    const nextRunAt = Date.parse(body.check.nextRunAt)
+    expect(nextRunAt).toBeGreaterThanOrEqual(before)
+    expect(nextRunAt).toBeLessThanOrEqual(Date.now())
+  })
+
+  test.each([
+    ['renaming', { name: 'Renamed' }],
+    ['pausing', { isActive: false }],
+    ['sending the same interval', { intervalSeconds: input.intervalSeconds }],
+    ['sending active for an active check', { isActive: true }],
+  ])('%s keeps the next run', async (_name, edit) => {
+    const id = await createScheduledCheck()
+    const { status, body } = await request('PATCH', `/${id}`, edit)
+    expect(status).toBe(200)
+    expect(body.check.nextRunAt).toBe(NEXT_RUN)
+  })
+})
+
 test('delete removes only that check', async () => {
   const kept = await createCheck()
   const removed = await createCheck()

@@ -23,6 +23,8 @@ export default defineConfig({
   test: {
     // Creates and migrates the Postgres database that integration tests use.
     globalSetup: ['./packages/db/test/global-setup.ts'],
+    // Test files share that database, and some delete or count every row.
+    fileParallelism: false,
   },
   fmt: {
     semi: false,
