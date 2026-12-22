@@ -3,6 +3,7 @@ import {
   boolean,
   // Aliased because the table below is also called `check`.
   check as constraint,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -31,6 +32,8 @@ export const check = pgTable(
     intervalSeconds: integer().notNull(),
     timeoutMs: integer().default(timeoutMs.default).notNull(),
     isActive: boolean().default(true).notNull(),
+    /** When the scheduler should next run this check. A new check is due immediately. */
+    nextRunAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()
@@ -38,6 +41,9 @@ export const check = pgTable(
       .notNull(),
   },
   (table) => [
+    index('check_next_run_at_idx')
+      .on(table.nextRunAt)
+      .where(sql`${table.isActive}`),
     constraint(
       'check_name_length',
       sql`char_length(btrim(${table.name})) between 1 and ${sql.raw(String(nameLength.max))}`,
