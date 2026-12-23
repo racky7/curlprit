@@ -9,7 +9,10 @@ import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
 import { startScheduler } from './scheduler'
 
 const logger = createLogger({ service: 'worker' })
-const { db, close: closeDatabase } = createDb(env.DATABASE_URL)
+const { db, close: closeDatabase } = createDb(env.DATABASE_URL, {
+  // Without a limit, one stuck query would stop the scheduler for good.
+  statementTimeoutMs: 10_000,
+})
 
 // Jobs live in Postgres (schema `pgboss`), so there is no Redis or separate broker (ADR: Postgres for everything).
 const boss = new PgBoss({ connectionString: env.DATABASE_URL, schema: 'pgboss' })
@@ -47,8 +50,9 @@ async function shutdown(signal: string): Promise<void> {
   shuttingDown = true
   logger.info({ signal }, 'shutting down')
   await scheduler.stop()
-  // Stops fetching new jobs and waits for active ones to finish.
-  await boss.stop({ graceful: true })
+  // Stops fetching new jobs and waits for active ones: up to 30 seconds for the longest check timeout,
+  // plus time to save.
+  await boss.stop({ graceful: true, timeout: 35_000 })
   await closeDatabase()
   process.exit(0)
 }

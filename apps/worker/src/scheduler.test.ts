@@ -6,7 +6,7 @@ import { createDb, schema, type Db } from '@curlprit/db'
 import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
-import { scheduleDueChecks, startScheduler } from './scheduler'
+import { closeStuckRuns, scheduleDueChecks, startScheduler } from './scheduler'
 
 const { check, checkRun } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
@@ -138,13 +138,57 @@ describe('scheduleDueChecks', () => {
   })
 })
 
+describe('closeStuckRuns', () => {
+  /** Inserts a run, closes the stuck ones at `NOW`, and returns what became of it. */
+  async function closeAround(run: Partial<typeof checkRun.$inferInsert>) {
+    const { id: checkId } = await insertCheck()
+    await db.insert(checkRun).values({ checkId, scheduledAt: NOW, createdAt: NOW, ...run })
+    const count = await closeStuckRuns(db, NOW)
+    const [after] = await db.select().from(checkRun)
+    return { count, run: after }
+  }
+
+  test('closes a run whose worker never finished it', async () => {
+    expect(await closeAround({ status: 'running', startedAt: secondsFromNow(-61) })).toMatchObject({
+      count: 1,
+      run: { status: 'error', errorType: 'worker_lost', finishedAt: NOW },
+    })
+  })
+
+  test('closes a run that no worker started', async () => {
+    expect(await closeAround({ createdAt: secondsFromNow(-301) })).toMatchObject({
+      count: 1,
+      run: { status: 'error', errorType: 'never_started', finishedAt: NOW },
+    })
+  })
+
+  test.each([
+    ['still has time to finish', { status: 'running', startedAt: secondsFromNow(-59) }],
+    ['is still waiting its turn', { createdAt: secondsFromNow(-299) }],
+    // After downtime, a run is created long after it was due.
+    ['was due long ago but only just created', { scheduledAt: secondsFromNow(-3600) }],
+    [
+      'waited long but is running now',
+      { status: 'running', createdAt: secondsFromNow(-3600), startedAt: secondsFromNow(-1) },
+    ],
+    [
+      'already finished',
+      { status: 'passed', createdAt: secondsFromNow(-3600), startedAt: secondsFromNow(-3600) },
+    ],
+  ] as const)('leaves a run that %s', async (_, run) => {
+    const result = await closeAround(run)
+    expect(result.count).toBe(0)
+    expect(result.run).toMatchObject({ ...run, finishedAt: null, errorType: null })
+  })
+})
+
 describe('startScheduler', () => {
   const logger = { info: vi.fn(), error: vi.fn() }
   beforeEach(() => vi.clearAllMocks())
 
   /** Runs `tick` in place of the real transaction, so tests control how long a tick takes. */
   function start(tick: () => Promise<number>) {
-    const fakeDb = { transaction: tick } as unknown as Db
+    const fakeDb = { update: db.update.bind(db), transaction: tick } as unknown as Db
     return startScheduler(fakeDb, boss, { tickSeconds: 0.01, logger })
   }
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -191,10 +235,25 @@ describe('startScheduler', () => {
 
   test('stop does not sit out the wait between ticks', async () => {
     const tick = vi.fn(async () => 1)
-    const fakeDb = { transaction: tick } as unknown as Db
+    const fakeDb = { update: db.update.bind(db), transaction: tick } as unknown as Db
     const scheduler = startScheduler(fakeDb, boss, { tickSeconds: 60, logger })
     await vi.waitFor(() => expect(logger.info).toHaveBeenCalled())
     await scheduler.stop()
     expect(tick).toHaveBeenCalledTimes(1)
+  })
+
+  test('a tick closes stuck runs and still schedules due checks', async () => {
+    const { id: checkId } = await insertCheck()
+    // Real time, because the scheduler reads the clock itself.
+    const startedAt = new Date(Date.now() - 61_000)
+    await db
+      .insert(checkRun)
+      .values({ checkId, scheduledAt: secondsFromNow(-30), status: 'running', startedAt })
+
+    const scheduler = startScheduler(db, boss, { tickSeconds: 60, logger })
+    await scheduler.stop()
+    const runs = await db.select().from(checkRun).orderBy(checkRun.scheduledAt)
+    expect(runs).toMatchObject([{ errorType: 'worker_lost' }, { status: 'pending' }])
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({ count: 1 }, 'stuck runs closed')
   })
 })

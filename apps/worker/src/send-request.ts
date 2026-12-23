@@ -13,7 +13,7 @@ export type ReceivedResponse = {
 }
 
 export type RequestFailure = {
-  type: Exclude<RunErrorType, 'assertion' | 'internal'>
+  type: Exclude<RunErrorType, 'assertion' | 'internal' | 'worker_lost' | 'never_started'>
   message: string
 }
 

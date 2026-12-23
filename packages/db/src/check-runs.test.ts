@@ -11,6 +11,7 @@ type Tx = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 const SCHEDULED_AT = new Date('2026-01-01T10:00:00Z')
 const UNIQUE_VIOLATION = '23505'
+const QUERY_CANCELED = '57014'
 
 afterAll(close)
 
@@ -116,3 +117,13 @@ test('deleting a check deletes its runs', () =>
     await tx.delete(check).where(eq(check.id, checkId))
     expect(await tx.$count(checkRun, eq(checkRun.checkId, checkId))).toBe(0)
   }))
+
+test('a query over the time limit is cancelled, and the connection still works', async () => {
+  const limited = createDb(testDatabaseUrl(), { max: 1, statementTimeoutMs: 100 })
+  try {
+    await expect(limited.sql`select pg_sleep(2)`).rejects.toMatchObject({ code: QUERY_CANCELED })
+    expect(await limited.sql`select 1 as ok`).toEqual([{ ok: 1 }])
+  } finally {
+    await limited.close()
+  }
+})
