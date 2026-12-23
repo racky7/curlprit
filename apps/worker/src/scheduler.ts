@@ -1,4 +1,4 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, eq, inArray, lt, lte, sql } from 'drizzle-orm'
 import { fromDrizzle, type PgBoss } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
@@ -7,6 +7,11 @@ import type { Logger } from '@curlprit/log'
 import { QUEUES, type RunCheckJob } from './queues'
 
 const { check, checkRun } = schema
+
+/** Twice the longest check timeout, so a healthy run has always finished by then. */
+const RUNNING_LIMIT_MS = 60_000
+/** Long enough for 100 checks to take turns in 10 slots, even if every API times out. */
+const PENDING_LIMIT_MS = 5 * 60_000
 
 type JobQueue = Pick<PgBoss, 'insert'>
 
@@ -59,6 +64,44 @@ function nextRunAfter(now: Date) {
   return sql`${check.nextRunAt} + make_interval(secs => ${check.intervalSeconds} * (${intervals}))`
 }
 
+/** Closes runs that nothing will finish, such as after a crash, and returns how many. */
+export async function closeStuckRuns(db: Db, now: Date): Promise<number> {
+  const lost = await db
+    .update(checkRun)
+    .set({
+      status: 'error',
+      finishedAt: now,
+      errorType: 'worker_lost',
+      errorMessage: 'The worker stopped before finishing this run',
+    })
+    .where(
+      and(
+        eq(checkRun.status, 'running'),
+        lt(checkRun.startedAt, new Date(now.getTime() - RUNNING_LIMIT_MS)),
+      ),
+    )
+    .returning({ id: checkRun.id })
+
+  const neverStarted = await db
+    .update(checkRun)
+    .set({
+      status: 'error',
+      finishedAt: now,
+      errorType: 'never_started',
+      errorMessage: 'No worker started this run in time',
+    })
+    .where(
+      and(
+        eq(checkRun.status, 'pending'),
+        // Not `scheduledAt`: a run created after downtime was due long ago, but has only just queued.
+        lt(checkRun.createdAt, new Date(now.getTime() - PENDING_LIMIT_MS)),
+      ),
+    )
+    .returning({ id: checkRun.id })
+
+  return lost.length + neverStarted.length
+}
+
 type SchedulerOptions = {
   tickSeconds: number
   logger: Pick<Logger, 'info' | 'error'>
@@ -76,6 +119,8 @@ export function startScheduler(
 
   async function tick(): Promise<void> {
     try {
+      const closedCount = await closeStuckRuns(db, new Date())
+      if (closedCount > 0) logger.error({ count: closedCount }, 'stuck runs closed')
       const count = await scheduleDueChecks(db, boss, new Date())
       if (count > 0) logger.info({ count }, 'runs scheduled')
     } catch (error) {

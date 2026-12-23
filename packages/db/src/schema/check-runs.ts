@@ -34,6 +34,8 @@ export const checkRun = pgTable(
     /** When the run was due, not when it started. */
     scheduledAt: timestamp({ withTimezone: true }).notNull(),
     status: checkRunStatus().default('pending').notNull(),
+    /** When the run was queued. After downtime, that is long after `scheduledAt`. */
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     startedAt: timestamp({ withTimezone: true }),
     finishedAt: timestamp({ withTimezone: true }),
     /** The response time: from sending the request until the body is fully read. */
