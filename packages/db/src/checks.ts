@@ -1,5 +1,6 @@
 // The shape and limits of a check. Postgres can't validate the JSON columns, so these schemas do.
 // Keep this file free of database imports: the client uses it too, through `@curlprit/db/checks`.
+import { jsonpath } from 'json-p3'
 import * as z from 'zod'
 
 export const CHECK_TYPES = ['http'] as const
@@ -56,7 +57,7 @@ const statusAssertionSchema = z.object({
 const jsonAssertionBase = {
   source: z.literal('json'),
   /** A JSON path into the response body, such as `$.data.id`. */
-  path: z.string().regex(/^\$/, 'A JSON path starts with $'),
+  path: z.string().refine(isJsonPath, 'Enter a valid JSON path, such as $.data.id'),
 }
 
 const jsonAssertionSchema = z.discriminatedUnion('operator', [
@@ -137,6 +138,16 @@ export type CheckType = (typeof CHECK_TYPES)[number]
 export type HttpConfig = z.output<typeof httpConfigSchema>
 export type CheckConfig = HttpConfig
 export type Assertion = z.output<typeof assertionSchema>
+/** How one assertion turned out for a run. */
+export type AssertionResult = {
+  /** A copy, because the check may be edited later. */
+  assertion: Assertion
+  passed: boolean
+  /** The value found, as shortened JSON text, or null if there was none. */
+  actual: string | null
+  /** Why the assertion couldn't be compared, or null if it could. */
+  error: string | null
+}
 /** What a caller sends; fields with defaults are optional. */
 export type CreateCheckInput = z.input<typeof createCheckSchema>
 /** What to store, with defaults applied. */
@@ -146,6 +157,15 @@ export type UpdateCheck = z.output<typeof updateCheckSchema>
 function isJson(text: string): boolean {
   try {
     JSON.parse(text)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function isJsonPath(path: string): boolean {
+  try {
+    jsonpath.compile(path)
     return true
   } catch {
     return false

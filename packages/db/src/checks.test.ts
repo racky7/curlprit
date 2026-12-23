@@ -139,12 +139,31 @@ describe('assertions', () => {
     expect(accepts(json('exists'))).toBe(false)
   })
 
-  test('a json path starts at the root', () => {
+  describe('json path', () => {
     const at = (path: string) =>
       withAssertion({ source: 'json', path, operator: 'equals', value: 1 })
-    expect(accepts(at('$'))).toBe(true)
-    expect(accepts(at('$[0].id'))).toBe(true)
-    expect(accepts(at('data.id'))).toBe(false)
+
+    test.each([
+      '$',
+      '$[0].id',
+      '$.items[*].id',
+      "$['order id']",
+      '$..id',
+      '$.items[?@.id == 2].id',
+    ])('accepts %s', (path) => expect(accepts(at(path))).toBe(true))
+
+    test.each(['', 'data.id', '$.data.', '$x', '$.items[', '$.items[?]'])(
+      'rejects "%s"',
+      (path) => {
+        const issues = createCheckSchema.safeParse(at(path)).error?.issues
+        expect(issues).toMatchObject([
+          {
+            path: ['assertions', 0, 'path'],
+            message: 'Enter a valid JSON path, such as $.data.id',
+          },
+        ])
+      },
+    )
   })
 
   test('HEAD has no response body, so only status can be asserted', () => {
