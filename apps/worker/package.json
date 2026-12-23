@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "vp check",
-    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "dev": "NODE_ENV=development bun --env-file=../../.env --watch src/index.ts",
     "start": "bun --env-file=../../.env src/index.ts"
   },
   "dependencies": {

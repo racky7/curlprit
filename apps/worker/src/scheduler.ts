@@ -77,9 +77,9 @@ export function startScheduler(
   async function tick(): Promise<void> {
     try {
       const count = await scheduleDueChecks(db, boss, new Date())
-      if (count > 0) logger.info('runs scheduled', { count })
+      if (count > 0) logger.info({ count }, 'runs scheduled')
     } catch (error) {
-      logger.error('scheduler tick failed', { err: error })
+      logger.error({ err: error }, 'scheduler tick failed')
     }
     if (stopped) return
     timer = setTimeout(() => {

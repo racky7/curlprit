@@ -4,13 +4,13 @@ import { env } from './lib/env'
 import { logger } from './lib/logger'
 
 const server = Bun.serve({ port: env.SERVER_PORT, fetch: app.fetch })
-logger.info('server listening', { url: server.url.toString() })
+logger.info({ url: server.url.toString() }, 'server listening')
 
 let shuttingDown = false
 async function shutdown(signal: string): Promise<void> {
   if (shuttingDown) return
   shuttingDown = true
-  logger.info('shutting down', { signal })
+  logger.info({ signal }, 'shutting down')
   await server.stop()
   await closeDatabase()
   process.exit(0)
