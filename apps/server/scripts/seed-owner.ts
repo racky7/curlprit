@@ -27,7 +27,7 @@ if (existing) {
       password: hash,
     })
   }
-  logger.info('owner password updated', { email })
+  logger.info({ email }, 'owner password updated')
 } else {
   const user = await ctx.internalAdapter.createUser({ email, name: 'Owner', emailVerified: true })
   await ctx.internalAdapter.linkAccount({
@@ -36,7 +36,7 @@ if (existing) {
     accountId: user.id,
     password: hash,
   })
-  logger.info('owner created', { email })
+  logger.info({ email }, 'owner created')
 }
 
 await closeDatabase()

@@ -12,6 +12,6 @@ export const handleError: ErrorHandler = (error, c) => {
   }
   // Drizzle puts the query's values in its message, and those can be a check's header secrets.
   const err = error instanceof DrizzleQueryError ? error.cause : error
-  logger.error('request failed', { method: c.req.method, path: c.req.path, err })
+  logger.error({ method: c.req.method, path: c.req.path, err }, 'request failed')
   return c.json({ error: 'Something went wrong' }, 500)
 }

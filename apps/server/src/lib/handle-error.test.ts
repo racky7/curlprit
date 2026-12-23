@@ -2,10 +2,16 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { expect, test, vi } from 'vite-plus/test'
 
+import { createLogger } from '@curlprit/log'
+
 import { handleError } from './handle-error'
 
+const lines = vi.hoisted((): string[] => [])
+vi.mock('./logger', () => ({
+  logger: createLogger({}, { destination: { write: (line) => void lines.push(line) } }),
+}))
+
 test('a failed query answers a plain 500 and never logs the query values', async () => {
-  const stderr = vi.spyOn(process.stderr, 'write').mockReturnValue(true)
   const app = new Hono()
     .get('/', () => {
       throw new DrizzleQueryError('insert …', ['secret-key'], new Error('connection lost'))
@@ -13,8 +19,7 @@ test('a failed query answers a plain 500 and never logs the query values', async
     .onError(handleError)
 
   const response = await app.request('/')
-  const logged = stderr.mock.calls.join('')
-  stderr.mockRestore()
+  const logged = lines.join('')
 
   expect(response.status).toBe(500)
   expect(await response.json()).toEqual({ error: 'Something went wrong' })

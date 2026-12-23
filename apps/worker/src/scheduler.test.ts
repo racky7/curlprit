@@ -169,9 +169,9 @@ describe('startScheduler', () => {
     const tick = vi.fn(async () => 2).mockRejectedValueOnce(error)
 
     const scheduler = start(tick)
-    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith('runs scheduled', { count: 2 }))
+    await vi.waitFor(() => expect(logger.info).toHaveBeenCalledWith({ count: 2 }, 'runs scheduled'))
     await scheduler.stop()
-    expect(logger.error).toHaveBeenCalledExactlyOnceWith('scheduler tick failed', { err: error })
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith({ err: error }, 'scheduler tick failed')
   })
 
   test('stop waits for the current tick and starts no more', async () => {
