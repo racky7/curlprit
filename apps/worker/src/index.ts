@@ -4,6 +4,7 @@ import { createDb } from '@curlprit/db'
 import { createLogger } from '@curlprit/log'
 
 import { env } from './env'
+import { executeRun } from './execute-run'
 import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
 import { startScheduler } from './scheduler'
 
@@ -17,17 +18,26 @@ boss.on('error', (error) => logger.error({ err: error }, 'pg-boss error'))
 await boss.start()
 await setUpQueues(boss)
 
-// There is no runner yet: jobs are only logged, and their runs stay pending.
-await boss.work<RunCheckJob>(QUEUES.runCheck, async (jobs) => {
-  for (const job of jobs) {
-    logger.info({ jobId: job.id, ...job.data }, 'run-check received')
-  }
-})
+await boss.work<RunCheckJob>(
+  QUEUES.runCheck,
+  {
+    localConcurrency: env.RUN_CONCURRENCY,
+    // Take the next job as soon as one finishes, instead of waiting for the next 2-second poll.
+    burstWhenBatchFull: true,
+  },
+  async (jobs) => {
+    for (const job of jobs) await executeRun(db, job.data.runId, logger)
+  },
+)
 
 const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
 
 logger.info(
-  { queues: Object.values(QUEUES), tickSeconds: env.SCHEDULER_TICK_SECONDS },
+  {
+    queues: Object.values(QUEUES),
+    tickSeconds: env.SCHEDULER_TICK_SECONDS,
+    concurrency: env.RUN_CONCURRENCY,
+  },
   'worker started',
 )
 

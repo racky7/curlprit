@@ -4,6 +4,8 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   /** How often the scheduler looks for due checks. */
   SCHEDULER_TICK_SECONDS: z.coerce.number().positive().default(5),
+  /** How many runs this worker executes at once. */
+  RUN_CONCURRENCY: z.coerce.number().int().positive().default(10),
 })
 
 export type Env = z.infer<typeof envSchema>

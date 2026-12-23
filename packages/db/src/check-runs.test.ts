@@ -57,6 +57,35 @@ test('a new run is pending', () =>
     expect(run).toMatchObject({ checkId, scheduledAt: SCHEDULED_AT, status: 'pending' })
   }))
 
+test('a run holds its result', () =>
+  rolledBack(async (tx) => {
+    const { id: checkId } = await insertCheck(tx)
+    const result = {
+      status: 'failed',
+      startedAt: SCHEDULED_AT,
+      finishedAt: new Date(SCHEDULED_AT.getTime() + 120),
+      durationMs: 115,
+      errorType: 'assertion',
+      errorMessage: '1 of 1 assertions failed',
+      responseStatus: 500,
+      responseHeaders: { 'content-type': 'application/json' },
+      responseBody: '{"error":"down"}',
+      assertionResults: [
+        {
+          assertion: { source: 'status', operator: 'equals', value: 200 },
+          passed: false,
+          actual: '500',
+          error: null,
+        },
+      ],
+    } satisfies Partial<typeof checkRun.$inferInsert>
+    const [run] = await tx
+      .insert(checkRun)
+      .values({ checkId, scheduledAt: SCHEDULED_AT, ...result })
+      .returning()
+    expect(run).toMatchObject(result)
+  }))
+
 test('a check has one run per scheduled time', () =>
   rolledBack(async (tx) => {
     const { id: checkId } = await insertCheck(tx)

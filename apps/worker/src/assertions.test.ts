@@ -187,3 +187,11 @@ test('shortens a long value', () => {
   expect(actual).toHaveLength(200)
   expect(actual).toMatch(/^\{"text":"a+…$/)
 })
+
+test('never cuts a character in half', () => {
+  // An emoji is two units long, so one of these offsets has to split an emoji, which Postgres refuses to store.
+  for (const padding of ['', 'a']) {
+    const { actual } = evaluate(equals('$', 1), { text: padding + '😀'.repeat(200) })
+    expect(actual?.isWellFormed()).toBe(true)
+  }
+})
