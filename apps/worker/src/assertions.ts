@@ -83,7 +83,9 @@ function parseJson(text: string): { value: JSONValue } | null {
 }
 
 function shorten(text: string): string {
-  return text.length <= MAX_ACTUAL_LENGTH ? text : `${text.slice(0, MAX_ACTUAL_LENGTH - 1)}…`
+  if (text.length <= MAX_ACTUAL_LENGTH) return text
+  // The cut can split an emoji, and Postgres refuses to store half of one.
+  return `${text.slice(0, MAX_ACTUAL_LENGTH - 1).toWellFormed()}…`
 }
 
 function describeType(value: Exclude<JSONValue, string>): string {

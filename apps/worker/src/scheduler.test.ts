@@ -70,7 +70,8 @@ describe('scheduleDueChecks', () => {
     expect(await scheduleDueChecks(db, boss, NOW)).toBe(1)
 
     const runs = await db.select().from(checkRun)
-    expect(runs).toEqual([{ id: expect.any(String), checkId, scheduledAt: NOW, status: 'pending' }])
+    expect(runs).toHaveLength(1)
+    expect(runs).toMatchObject([{ checkId, scheduledAt: NOW, status: 'pending' }])
     expect(await queuedRunIds()).toEqual(runs.map((run) => run.id))
     expect((await readCheck(checkId)).nextRunAt).toEqual(secondsFromNow(30))
   })

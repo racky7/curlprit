@@ -1,6 +1,17 @@
 import { sql } from 'drizzle-orm'
-import { index, pgEnum, pgTable, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import {
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core'
 
+import type { AssertionResult, RunErrorType } from '../checks'
 import { check } from './checks'
 
 /** `failed` means the monitored API is at fault; `error` means Curlprit is. */
@@ -12,7 +23,7 @@ export const checkRunStatus = pgEnum('check_run_status', [
   'error',
 ])
 
-/** One execution of a check. */
+/** One execution of a check. The worker fills in the nullable columns as it runs. */
 export const checkRun = pgTable(
   'check_run',
   {
@@ -23,6 +34,19 @@ export const checkRun = pgTable(
     /** When the run was due, not when it started. */
     scheduledAt: timestamp({ withTimezone: true }).notNull(),
     status: checkRunStatus().default('pending').notNull(),
+    startedAt: timestamp({ withTimezone: true }),
+    finishedAt: timestamp({ withTimezone: true }),
+    /** The response time: from sending the request until the body is fully read. */
+    durationMs: integer(),
+    /** Why the run didn't pass. Null while it's unfinished, and when it passed. */
+    errorType: text().$type<RunErrorType>(),
+    errorMessage: text(),
+    responseStatus: integer(),
+    /** By lowercase name. Cookie values are masked. */
+    responseHeaders: jsonb().$type<Record<string, string>>(),
+    /** The start of the body. Only failed runs keep it. */
+    responseBody: text(),
+    assertionResults: jsonb().$type<AssertionResult[]>(),
   },
   (table) => [
     // Stops a check from running twice for the same time; also serves a check's run history.

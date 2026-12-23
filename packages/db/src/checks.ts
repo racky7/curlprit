@@ -148,6 +148,16 @@ export type AssertionResult = {
   /** Why the assertion couldn't be compared, or null if it could. */
   error: string | null
 }
+/** Why a run didn't pass. All but `internal`, which is Curlprit's fault, blame the monitored API. */
+export type RunErrorType =
+  | 'assertion'
+  | 'timeout'
+  | 'dns'
+  | 'connection'
+  | 'tls'
+  | 'response_too_large'
+  | 'invalid_response'
+  | 'internal'
 /** What a caller sends; fields with defaults are optional. */
 export type CreateCheckInput = z.input<typeof createCheckSchema>
 /** What to store, with defaults applied. */
