@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, type LucideIcon } from 'lucide-react'
+import { LayoutDashboard, Settings, Siren, type LucideIcon } from 'lucide-react'
 
 import type { FileRoutesByTo } from '@/routeTree.gen'
 
@@ -16,6 +16,7 @@ export interface NavItem {
 /** Primary sidebar navigation. Profile lives in the user menu in the sidebar footer. */
 export const navItems: NavItem[] = [
   { title: 'Dashboard', to: '/', icon: LayoutDashboard, activeFor: ['/checks'] },
+  { title: 'Incidents', to: '/incidents', icon: Siren },
   { title: 'Settings', to: '/settings', icon: Settings },
 ]
 
