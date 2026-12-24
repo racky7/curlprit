@@ -8,8 +8,22 @@ import { invalidInput } from '../lib/invalid-input'
 import { requireSession, type AppEnv } from '../lib/require-session'
 import { validate } from '../lib/validate'
 import { createCheck, deleteCheck, getCheck, listChecks, updateCheck } from '../services/checks'
+import { getRun, listRuns } from '../services/runs'
 
 const params = validate('param', z.object({ id: z.uuid('Not a valid check id') }))
+const runParams = validate(
+  'param',
+  z.object({ id: z.uuid('Not a valid check id'), runId: z.uuid('Not a valid run id') }),
+)
+const runsQuery = validate(
+  'query',
+  z.object({
+    before: z.iso
+      .datetime('Not a valid time')
+      .transform((time) => new Date(time))
+      .optional(),
+  }),
+)
 const NOT_FOUND = { error: 'Check not found' }
 
 /** Takes the database so tests can pass their own. */
@@ -38,5 +52,15 @@ export function createChecksRoutes(db: Db) {
     .delete('/:id', params, async (c) => {
       const deleted = await deleteCheck(db, c.req.valid('param').id)
       return deleted ? c.body(null, 204) : c.json(NOT_FOUND, 404)
+    })
+    .get('/:id/runs', params, runsQuery, async (c) => {
+      const { id } = c.req.valid('param')
+      if (!(await getCheck(db, id))) return c.json(NOT_FOUND, 404)
+      return c.json(await listRuns(db, id, c.req.valid('query').before))
+    })
+    .get('/:id/runs/:runId', runParams, async (c) => {
+      const { id, runId } = c.req.valid('param')
+      const run = await getRun(db, id, runId)
+      return run ? c.json({ run }) : c.json({ error: 'Run not found' }, 404)
     })
 }

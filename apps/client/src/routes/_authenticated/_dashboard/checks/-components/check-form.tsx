@@ -54,7 +54,7 @@ export default function CheckForm() {
     <form
       ref={formRef}
       noValidate
-      className="max-w-3xl"
+      className="max-w-4xl"
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()

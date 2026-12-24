@@ -13,6 +13,15 @@ export function formatInterval(seconds: number): string {
   return `${count} ${unit.name}${count === 1 ? '' : 's'}`
 }
 
+export function formatDuration(milliseconds: number): string {
+  return `${milliseconds.toLocaleString('en')} ms`
+}
+
+/** In the user's own time zone and format. Takes an ISO string, as the API returns. */
+export function formatTime(time: string): string {
+  return new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })
+}
+
 /** Text values are quoted, so the text "42" doesn't read as the number 42. */
 export function describeAssertion(assertion: Assertion): string {
   if (assertion.source === 'status') {
