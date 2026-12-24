@@ -12,12 +12,14 @@ import { createChecksRoutes } from './routes/checks'
 const routes = new Hono<AppEnv>()
   .use('/api/*', cors({ origin: env.WEB_ORIGIN, credentials: true }))
   // Better Auth handles its own routes; registered before the session lookup below.
-  .on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(c.req.raw))
-  .use('/api/*', async (c, next) => {
+  .on(['GET', 'POST'], '/api/auth/*', function handleAuth(c) {
+    return auth.handler(c.req.raw)
+  })
+  .use('/api/*', async function loadSession(c, next) {
     c.set('session', await auth.api.getSession({ headers: c.req.raw.headers }))
     await next()
   })
-  .get('/api/health', async (c) => {
+  .get('/api/health', async function handleHealth(c) {
     try {
       await db.execute(rawSql`select 1`)
       return c.json({ ok: true, database: 'up' as const })
@@ -25,7 +27,7 @@ const routes = new Hono<AppEnv>()
       return c.json({ ok: false, database: 'down' as const }, 503)
     }
   })
-  .get('/api/me', (c) => {
+  .get('/api/me', function handleGetMe(c) {
     const session = c.get('session')
     if (!session) return c.json({ error: 'Not signed in' }, 401)
     return c.json({

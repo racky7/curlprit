@@ -30,35 +30,42 @@ const NOT_FOUND = { error: 'Check not found' }
 export function createChecksRoutes(db: Db) {
   return new Hono<AppEnv>()
     .use(requireSession)
-    .get('/', async (c) => c.json({ checks: await listChecks(db) }))
-    .post('/', validate('json', createCheckSchema), async (c) =>
-      c.json({ check: await createCheck(db, c.req.valid('json')) }, 201),
-    )
-    .get('/:id', params, async (c) => {
+    .get('/', async function handleListChecks(c) {
+      return c.json({ checks: await listChecks(db) })
+    })
+    .post('/', validate('json', createCheckSchema), async function handleCreateCheck(c) {
+      return c.json({ check: await createCheck(db, c.req.valid('json')) }, 201)
+    })
+    .get('/:id', params, async function handleGetCheck(c) {
       const check = await getCheck(db, c.req.valid('param').id)
       return check ? c.json({ check }) : c.json(NOT_FOUND, 404)
     })
-    .patch('/:id', params, validate('json', updateCheckSchema), async (c) => {
-      const result = await updateCheck(db, c.req.valid('param').id, c.req.valid('json'))
-      switch (result.status) {
-        case 'updated':
-          return c.json({ check: result.check })
-        case 'invalid':
-          return c.json(invalidInput(result.error), 400)
-        case 'not-found':
-          return c.json(NOT_FOUND, 404)
-      }
-    })
-    .delete('/:id', params, async (c) => {
+    .patch(
+      '/:id',
+      params,
+      validate('json', updateCheckSchema),
+      async function handleUpdateCheck(c) {
+        const result = await updateCheck(db, c.req.valid('param').id, c.req.valid('json'))
+        switch (result.status) {
+          case 'updated':
+            return c.json({ check: result.check })
+          case 'invalid':
+            return c.json(invalidInput(result.error), 400)
+          case 'not-found':
+            return c.json(NOT_FOUND, 404)
+        }
+      },
+    )
+    .delete('/:id', params, async function handleDeleteCheck(c) {
       const deleted = await deleteCheck(db, c.req.valid('param').id)
       return deleted ? c.body(null, 204) : c.json(NOT_FOUND, 404)
     })
-    .get('/:id/runs', params, runsQuery, async (c) => {
+    .get('/:id/runs', params, runsQuery, async function handleListRuns(c) {
       const { id } = c.req.valid('param')
       if (!(await getCheck(db, id))) return c.json(NOT_FOUND, 404)
       return c.json(await listRuns(db, id, c.req.valid('query').before))
     })
-    .get('/:id/runs/:runId', runParams, async (c) => {
+    .get('/:id/runs/:runId', runParams, async function handleGetRun(c) {
       const { id, runId } = c.req.valid('param')
       const run = await getRun(db, id, runId)
       return run ? c.json({ run }) : c.json({ error: 'Run not found' }, 404)
