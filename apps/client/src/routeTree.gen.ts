@@ -18,6 +18,9 @@ import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authent
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedDashboardChecksCheckIdRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId'
 import { Route as AuthenticatedDashboardChecksNewRouteImport } from './routes/_authenticated/_dashboard/checks/new'
+import { Route as AuthenticatedDashboardChecksCheckIdIndexRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId/index'
+import { Route as AuthenticatedDashboardChecksCheckIdHistoryRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId/history'
+import { Route as AuthenticatedDashboardChecksCheckIdSettingsRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId/settings'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
@@ -67,6 +70,24 @@ const AuthenticatedDashboardChecksNewRoute =
     path: '/checks/new',
     getParentRoute: () => AuthenticatedDashboardRoute,
   } as any)
+const AuthenticatedDashboardChecksCheckIdIndexRoute =
+  AuthenticatedDashboardChecksCheckIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDashboardChecksCheckIdRoute,
+  } as any)
+const AuthenticatedDashboardChecksCheckIdHistoryRoute =
+  AuthenticatedDashboardChecksCheckIdHistoryRouteImport.update({
+    id: '/history',
+    path: '/history',
+    getParentRoute: () => AuthenticatedDashboardChecksCheckIdRoute,
+  } as any)
+const AuthenticatedDashboardChecksCheckIdSettingsRoute =
+  AuthenticatedDashboardChecksCheckIdSettingsRouteImport.update({
+    id: '/settings',
+    path: '/settings',
+    getParentRoute: () => AuthenticatedDashboardChecksCheckIdRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedDashboardIndexRoute
@@ -74,8 +95,11 @@ export interface FileRoutesByFullPath {
   '/sign-in/': typeof SignInIndexRoute
   '/profile/': typeof AuthenticatedProfileIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
-  '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRoute
+  '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
+  '/checks/$checkId/history': typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
+  '/checks/$checkId/settings': typeof AuthenticatedDashboardChecksCheckIdSettingsRoute
+  '/checks/$checkId/': typeof AuthenticatedDashboardChecksCheckIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AuthenticatedDashboardIndexRoute
@@ -83,8 +107,10 @@ export interface FileRoutesByTo {
   '/sign-in': typeof SignInIndexRoute
   '/profile': typeof AuthenticatedProfileIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
-  '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRoute
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
+  '/checks/$checkId/history': typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
+  '/checks/$checkId/settings': typeof AuthenticatedDashboardChecksCheckIdSettingsRoute
+  '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -95,8 +121,11 @@ export interface FileRoutesById {
   '/_authenticated/_dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
-  '/_authenticated/_dashboard/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRoute
+  '/_authenticated/_dashboard/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/_authenticated/_dashboard/checks/new': typeof AuthenticatedDashboardChecksNewRoute
+  '/_authenticated/_dashboard/checks/$checkId/history': typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
+  '/_authenticated/_dashboard/checks/$checkId/settings': typeof AuthenticatedDashboardChecksCheckIdSettingsRoute
+  '/_authenticated/_dashboard/checks/$checkId/': typeof AuthenticatedDashboardChecksCheckIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -108,6 +137,9 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/checks/$checkId'
     | '/checks/new'
+    | '/checks/$checkId/history'
+    | '/checks/$checkId/settings'
+    | '/checks/$checkId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -115,8 +147,10 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/profile'
     | '/settings'
-    | '/checks/$checkId'
     | '/checks/new'
+    | '/checks/$checkId/history'
+    | '/checks/$checkId/settings'
+    | '/checks/$checkId'
   id:
     | '__root__'
     | '/_authenticated'
@@ -128,6 +162,9 @@ export interface FileRouteTypes {
     | '/_authenticated/settings/'
     | '/_authenticated/_dashboard/checks/$checkId'
     | '/_authenticated/_dashboard/checks/new'
+    | '/_authenticated/_dashboard/checks/$checkId/history'
+    | '/_authenticated/_dashboard/checks/$checkId/settings'
+    | '/_authenticated/_dashboard/checks/$checkId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -200,12 +237,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardChecksNewRouteImport
       parentRoute: typeof AuthenticatedDashboardRoute
     }
+    '/_authenticated/_dashboard/checks/$checkId/': {
+      id: '/_authenticated/_dashboard/checks/$checkId/'
+      path: '/'
+      fullPath: '/checks/$checkId/'
+      preLoaderRoute: typeof AuthenticatedDashboardChecksCheckIdIndexRouteImport
+      parentRoute: typeof AuthenticatedDashboardChecksCheckIdRoute
+    }
+    '/_authenticated/_dashboard/checks/$checkId/history': {
+      id: '/_authenticated/_dashboard/checks/$checkId/history'
+      path: '/history'
+      fullPath: '/checks/$checkId/history'
+      preLoaderRoute: typeof AuthenticatedDashboardChecksCheckIdHistoryRouteImport
+      parentRoute: typeof AuthenticatedDashboardChecksCheckIdRoute
+    }
+    '/_authenticated/_dashboard/checks/$checkId/settings': {
+      id: '/_authenticated/_dashboard/checks/$checkId/settings'
+      path: '/settings'
+      fullPath: '/checks/$checkId/settings'
+      preLoaderRoute: typeof AuthenticatedDashboardChecksCheckIdSettingsRouteImport
+      parentRoute: typeof AuthenticatedDashboardChecksCheckIdRoute
+    }
   }
 }
 
+interface AuthenticatedDashboardChecksCheckIdRouteChildren {
+  AuthenticatedDashboardChecksCheckIdHistoryRoute: typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
+  AuthenticatedDashboardChecksCheckIdSettingsRoute: typeof AuthenticatedDashboardChecksCheckIdSettingsRoute
+  AuthenticatedDashboardChecksCheckIdIndexRoute: typeof AuthenticatedDashboardChecksCheckIdIndexRoute
+}
+
+const AuthenticatedDashboardChecksCheckIdRouteChildren: AuthenticatedDashboardChecksCheckIdRouteChildren =
+  {
+    AuthenticatedDashboardChecksCheckIdHistoryRoute:
+      AuthenticatedDashboardChecksCheckIdHistoryRoute,
+    AuthenticatedDashboardChecksCheckIdSettingsRoute:
+      AuthenticatedDashboardChecksCheckIdSettingsRoute,
+    AuthenticatedDashboardChecksCheckIdIndexRoute:
+      AuthenticatedDashboardChecksCheckIdIndexRoute,
+  }
+
+const AuthenticatedDashboardChecksCheckIdRouteWithChildren =
+  AuthenticatedDashboardChecksCheckIdRoute._addFileChildren(
+    AuthenticatedDashboardChecksCheckIdRouteChildren,
+  )
+
 interface AuthenticatedDashboardRouteChildren {
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
-  AuthenticatedDashboardChecksCheckIdRoute: typeof AuthenticatedDashboardChecksCheckIdRoute
+  AuthenticatedDashboardChecksCheckIdRoute: typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   AuthenticatedDashboardChecksNewRoute: typeof AuthenticatedDashboardChecksNewRoute
 }
 
@@ -213,7 +292,7 @@ const AuthenticatedDashboardRouteChildren: AuthenticatedDashboardRouteChildren =
   {
     AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
     AuthenticatedDashboardChecksCheckIdRoute:
-      AuthenticatedDashboardChecksCheckIdRoute,
+      AuthenticatedDashboardChecksCheckIdRouteWithChildren,
     AuthenticatedDashboardChecksNewRoute: AuthenticatedDashboardChecksNewRoute,
   }
 

@@ -26,7 +26,7 @@ export default function LastRun({ checkId }: { checkId: string }) {
           size="sm"
           nativeButton={false}
           render={
-            <Link to="/checks/$checkId" params={{ checkId }} search={{ tab: 'history' }}>
+            <Link to="/checks/$checkId/history" params={{ checkId }}>
               View history
             </Link>
           }
