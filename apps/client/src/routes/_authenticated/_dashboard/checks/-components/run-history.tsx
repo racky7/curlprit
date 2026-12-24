@@ -34,9 +34,9 @@ export default function RunHistory({
 
   const linkTo = (run?: string) =>
     ({
-      to: '/checks/$checkId',
+      to: '/checks/$checkId/history',
       params: { checkId },
-      search: { tab: 'history', run },
+      search: { run },
       // Keeps the place in the list.
       resetScroll: false,
     }) as const
