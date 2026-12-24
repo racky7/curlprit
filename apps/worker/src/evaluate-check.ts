@@ -1,0 +1,88 @@
+// Opens and resolves a check's incidents, based on its latest runs.
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+
+import { schema, type Db } from '@curlprit/db'
+
+const { check, checkRun, incident } = schema
+
+const CONFIRM_AFTER_MS = 30_000
+
+export type IncidentChange = { type: 'opened' | 'resolved'; incidentId: string }
+
+/**
+ * Call this after saving a run's result. Opens an incident when 2 of the last 3 runs failed, and
+ * resolves it when the last 2 passed. When the latest run disagrees with the current state but isn't
+ * enough to change it, the next run is moved forward to confirm it.
+ */
+export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<IncidentChange | null> {
+  return db.transaction(async (tx) => {
+    // The lock makes runs that finish together take turns, so the last one sees every result.
+    const [activeCheck] = await tx
+      .select({ id: check.id })
+      .from(check)
+      .where(and(eq(check.id, checkId), eq(check.isActive, true)))
+      .for('update')
+    if (!activeCheck) return null
+
+    // An open incident is always the newest: another can't open until it's resolved.
+    const [lastIncident] = await tx
+      .select({ id: incident.id, resolvedAt: incident.resolvedAt })
+      .from(incident)
+      .where(eq(incident.checkId, checkId))
+      .orderBy(desc(incident.openedAt))
+      .limit(1)
+    const resolvedAt = lastIncident?.resolvedAt
+
+    const runs = await tx
+      .select({ status: checkRun.status, scheduledAt: checkRun.scheduledAt })
+      .from(checkRun)
+      .where(
+        and(
+          eq(checkRun.checkId, checkId),
+          // Other runs are unfinished, or failed because of Curlprit.
+          inArray(checkRun.status, ['passed', 'failed']),
+          // Runs from before the last incident was resolved no longer count.
+          resolvedAt ? gt(checkRun.scheduledAt, resolvedAt) : undefined,
+        ),
+      )
+      .orderBy(desc(checkRun.scheduledAt))
+      .limit(3)
+    const [latest, previous] = runs
+    if (!latest) return null
+
+    if (lastIncident && !resolvedAt) {
+      if (latest.status === 'failed') return null
+      if (previous?.status === 'passed') {
+        await tx
+          .update(incident)
+          .set({ resolvedAt: now, resolvedReason: 'recovered' })
+          .where(eq(incident.id, lastIncident.id))
+        return { type: 'resolved', incidentId: lastIncident.id }
+      }
+    } else {
+      const [newestFailure, ...olderFailures] = runs.filter((run) => run.status === 'failed')
+      const firstFailure = olderFailures.at(-1)
+      if (firstFailure) {
+        const [opened] = await tx
+          .insert(incident)
+          .values({ checkId, startedAt: firstFailure.scheduledAt, openedAt: now })
+          .returning({ id: incident.id })
+        if (!opened) throw new Error('Insert returned no incident')
+        return { type: 'opened', incidentId: opened.id }
+      }
+      if (newestFailure !== latest) return null
+    }
+
+    const confirmAt = new Date(now.getTime() + CONFIRM_AFTER_MS).toISOString()
+    await tx
+      .update(check)
+      .set({
+        // Never delays a check that is due sooner.
+        nextRunAt: sql`least(${check.nextRunAt}, ${confirmAt}::timestamptz)`,
+        // Keeps the current value: a confirmation run isn't an edit.
+        updatedAt: sql`${check.updatedAt}`,
+      })
+      .where(eq(check.id, checkId))
+    return null
+  })
+}

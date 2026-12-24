@@ -36,6 +36,20 @@ test('continues from the last run, and stops at the end', async () => {
   ])
 })
 
+test('a period limits every page', async () => {
+  const fetchStub = stubFetch(
+    Response.json({ runs: [{ scheduledAt: '2026-01-01T10:02:00.000Z' }], hasMore: true }),
+    Response.json({ runs: [], hasMore: false }),
+  )
+  const period = { from: '2026-01-01T10:00:00.000Z', before: '2026-01-01T10:03:00.000Z' }
+  await queryClient.fetchInfiniteQuery({ ...runsQueryOptions('c1', period), pages: 2 })
+
+  expect(fetchStub.mock.calls.map(([url]) => url)).toEqual([
+    '/api/checks/c1/runs?from=2026-01-01T10%3A00%3A00.000Z&before=2026-01-01T10%3A03%3A00.000Z',
+    '/api/checks/c1/runs?from=2026-01-01T10%3A00%3A00.000Z&before=2026-01-01T10%3A02%3A00.000Z',
+  ])
+})
+
 test('a missing run is null, and any other failure throws', async () => {
   stubFetch(
     Response.json({ error: 'Run not found' }, { status: 404 }),

@@ -4,7 +4,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { runsQueryOptions } from '@/queries/runs'
 
 import LastRun from '../-components/last-run'
-import LoadError from '../../-components/load-error'
+import LoadError from '../../../-components/load-error'
 
 export const Route = createFileRoute('/_authenticated/_dashboard/checks/$checkId/')({
   loader: async ({ context, params }) => {

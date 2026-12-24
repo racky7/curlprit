@@ -8,7 +8,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { checkQueryOptions } from '@/queries/checks'
 
 import CheckStatus from '../-components/check-status'
-import LoadError from '../-components/load-error'
+import LoadError from '../../-components/load-error'
 
 const tabs = [
   { to: '/checks/$checkId', label: 'Overview' },

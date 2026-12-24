@@ -3,8 +3,8 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Skeleton } from '@/components/ui/skeleton'
 import { runsQueryOptions } from '@/queries/runs'
 
-import RunHistory from '../-components/run-history'
-import LoadError from '../../-components/load-error'
+import LoadError from '../../../-components/load-error'
+import RunHistory from '../../../-components/run-history'
 
 /** The open run is in the URL, so a reload or a shared link keeps it. */
 type HistorySearch = { run?: string }

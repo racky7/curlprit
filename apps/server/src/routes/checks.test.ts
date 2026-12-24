@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 
@@ -208,6 +209,55 @@ describe('edit and the next run', () => {
   })
 })
 
+describe('edit during an incident', () => {
+  const NEXT_RUN = new Date('2030-01-01T00:00:00Z')
+
+  async function createFailingCheck() {
+    const { id } = await createCheck()
+    await db.update(schema.check).set({ nextRunAt: NEXT_RUN }).where(eq(schema.check.id, id))
+    const openedAt = new Date('2026-01-01T10:00:00Z')
+    await db.insert(schema.incident).values({ checkId: id, startedAt: openedAt, openedAt })
+    return id
+  }
+
+  async function readIncident(checkId: string) {
+    const [found] = await db
+      .select()
+      .from(schema.incident)
+      .where(eq(schema.incident.checkId, checkId))
+    return found
+  }
+
+  test('pausing resolves only that check, and keeps the next run', async () => {
+    const id = await createFailingCheck()
+    const other = await createFailingCheck()
+    const { body } = await request('PATCH', `/${id}`, { isActive: false })
+    expect(body.check.nextRunAt).toBe(NEXT_RUN.toISOString())
+    expect(await readIncident(id)).toMatchObject({
+      resolvedAt: expect.any(Date),
+      resolvedReason: 'check_paused',
+    })
+    expect(await readIncident(other)).toMatchObject({ resolvedAt: null })
+  })
+
+  test('another edit keeps it open and makes the check due now', async () => {
+    const id = await createFailingCheck()
+    const before = Date.now()
+    const { body } = await request('PATCH', `/${id}`, { timeoutMs: 6_000 })
+    const nextRunAt = Date.parse(body.check.nextRunAt)
+    expect(nextRunAt).toBeGreaterThanOrEqual(before)
+    expect(nextRunAt).toBeLessThanOrEqual(Date.now())
+    expect(await readIncident(id)).toMatchObject({ resolvedAt: null, resolvedReason: null })
+  })
+
+  test('an invalid edit changes nothing', async () => {
+    const id = await createFailingCheck()
+    const { status } = await request('PATCH', `/${id}`, { isActive: false, timeoutMs: 30_001 })
+    expect(status).toBe(400)
+    expect(await readIncident(id)).toMatchObject({ resolvedAt: null })
+  })
+})
+
 test('delete removes only that check', async () => {
   const kept = await createCheck()
   const removed = await createCheck()
@@ -294,6 +344,14 @@ describe('runs', () => {
     expect(body.hasMore).toBe(false)
   })
 
+  test('can be limited to a period', async () => {
+    const { id } = await createCheck()
+    const runs = await insertRuns(id, 0, 5)
+    const query = `from=${minutesLater(1).toISOString()}&before=${minutesLater(3).toISOString()}`
+    const { body } = await request('GET', `/${id}/runs?${query}`)
+    expect(body.runs.map((run: { id: string }) => run.id)).toEqual([runs[2]?.id, runs[1]?.id])
+  })
+
   test('returns one run with everything', async () => {
     const { id: checkId } = await createCheck()
     const details = {
@@ -332,6 +390,7 @@ describe('runs', () => {
     ['/not-a-uuid/runs', 'id'],
     [`/${MISSING_ID}/runs/not-a-uuid`, 'runId'],
     [`/${MISSING_ID}/runs?before=yesterday`, 'before'],
+    [`/${MISSING_ID}/runs?from=yesterday`, 'from'],
   ])('answers 400 for %s', async (path, field) => {
     const { status, body } = await request('GET', path)
     expect(status).toBe(400)

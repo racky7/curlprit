@@ -6,8 +6,8 @@ import { Card } from '@/components/ui/card'
 import { formatDuration, formatTime } from '@/lib/check-format'
 import { runsQueryOptions } from '@/queries/runs'
 
-import NoRuns from './no-runs'
-import RunStatus from './run-status'
+import NoRuns from '../../../-components/no-runs'
+import RunStatus from '../../../-components/run-status'
 
 /** How the check last did, until the overview has a chart. */
 export default function LastRun({ checkId }: { checkId: string }) {

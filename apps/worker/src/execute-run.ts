@@ -1,4 +1,5 @@
-// Runs one check: claim the run, call the API, evaluate the response and save the result.
+// Runs one check: claim the run, call the API, evaluate the response, save the result and update
+// the check's incident.
 import { and, DrizzleQueryError, eq } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
@@ -6,6 +7,7 @@ import type { Assertion } from '@curlprit/db/checks'
 import type { Logger } from '@curlprit/log'
 
 import { evaluateResponse } from './assertions'
+import { evaluateCheck } from './evaluate-check'
 import { sendRequest, type RequestResult } from './send-request'
 
 const { check, checkRun } = schema
@@ -49,6 +51,17 @@ export async function executeRun(
 
     const { status, durationMs, errorType } = result
     logger.info({ runId, checkId, status, durationMs, errorType }, 'run finished')
+
+    try {
+      const change = await evaluateCheck(db, checkId, new Date())
+      if (change) {
+        const { type, incidentId } = change
+        logger.info({ runId, checkId, incidentId }, `incident ${type}`)
+      }
+    } catch (error) {
+      // The result is already saved, and the check's next run evaluates it again.
+      logger.error({ err: error, runId, checkId }, 'incident evaluation failed')
+    }
   } catch (error) {
     // Drizzle's message lists the query's values, which can include a response body.
     const err = error instanceof DrizzleQueryError ? error.cause : error

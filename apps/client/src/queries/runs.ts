@@ -1,22 +1,23 @@
 import { infiniteQueryOptions, queryOptions } from '@tanstack/react-query'
 
 import { ApiError, apiClient, getDataOrThrow } from '@/lib/api'
+import { POLL_INTERVAL_MS } from '@/lib/query'
 
 import { CHECKS_QUERY_KEY } from './checks'
-
-/** The shortest check interval, so polling more often would rarely find anything new. */
-const POLL_INTERVAL_MS = 10_000
 
 /** A run as listed, without its response. */
 export type RunSummary = Awaited<ReturnType<typeof fetchRuns>>['runs'][number]
 export type Run = NonNullable<Awaited<ReturnType<typeof fetchRun>>>
 
+/** Runs due at `from` or later, and before `before`: ISO strings, as the API returns. */
+export type RunPeriod = { from?: string; before?: string }
+
 /** A check's runs, newest first, polled for new ones while in use. */
-export function runsQueryOptions(checkId: string) {
+export function runsQueryOptions(checkId: string, { from, before }: RunPeriod = {}) {
   return infiniteQueryOptions({
-    queryKey: [...CHECKS_QUERY_KEY, checkId, 'runs'],
-    queryFn: ({ pageParam }) => fetchRuns(checkId, pageParam),
-    initialPageParam: undefined as string | undefined,
+    queryKey: [...CHECKS_QUERY_KEY, checkId, 'runs', { from, before }],
+    queryFn: ({ pageParam }) => fetchRuns(checkId, { from, before: pageParam }),
+    initialPageParam: before,
     getNextPageParam: ({ runs, hasMore }) => (hasMore ? runs.at(-1)?.scheduledAt : undefined),
     refetchInterval: POLL_INTERVAL_MS,
   })
@@ -34,10 +35,8 @@ export function runQueryOptions(checkId: string, runId: string) {
   })
 }
 
-async function fetchRuns(checkId: string, before: string | undefined) {
-  return getDataOrThrow(
-    apiClient.api.checks[':id'].runs.$get({ param: { id: checkId }, query: { before } }),
-  )
+async function fetchRuns(checkId: string, query: RunPeriod) {
+  return getDataOrThrow(apiClient.api.checks[':id'].runs.$get({ param: { id: checkId }, query }))
 }
 
 /** Null if there is no such run, including when the id isn't a valid one (a 400). */
