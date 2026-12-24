@@ -19,7 +19,7 @@ import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { executeRun } from './execute-run'
 
-const { check, checkRun } = schema
+const { check, checkRun, incident } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 const logger = { info: vi.fn(), error: vi.fn() }
 
@@ -161,6 +161,49 @@ describe('the saved result', () => {
       assertions: [{ source: 'json', path: '$.a', operator: 'equals', value: 'x' }],
     })
     expect(run).toMatchObject({ status: 'failed', responseBody: '{"a":"x\\u0000y"}' })
+  })
+})
+
+describe('incidents', () => {
+  test('open and resolve as runs finish', async () => {
+    const { id: checkId } = await insertCheck()
+    // Due after any incident resolved in this test, so every run counts.
+    const minutesFromNow = (Date.now() - DUE_AT.getTime()) / 60_000
+    const runNext = async (minute: number, status: number) => {
+      handler = (_, response) => response.writeHead(status).end()
+      await executeRun(db, await insertRun(checkId, minutesFromNow + minute), logger)
+    }
+
+    await runNext(1, 500)
+    expect(await db.$count(incident)).toBe(0)
+    await runNext(2, 500)
+    expect(await db.select().from(incident)).toMatchObject([{ checkId, resolvedAt: null }])
+    await runNext(3, 200)
+    await runNext(4, 200)
+    expect(await db.select().from(incident)).toMatchObject([{ resolvedReason: 'recovered' }])
+
+    const messages = logger.info.mock.calls.map(([, message]) => message)
+    expect(messages.filter((message) => message !== 'run finished')).toEqual([
+      'incident opened',
+      'incident resolved',
+    ])
+  })
+
+  test('a failed evaluation keeps the result', async () => {
+    const { id } = await insertCheck()
+    const runId = await insertRun(id)
+    const brokenDb = new Proxy(db, {
+      get(target, key, receiver) {
+        if (key === 'transaction') throw new Error('connection lost')
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    await executeRun(brokenDb, runId, logger)
+    expect((await readRun(runId)).status).toBe('passed')
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ runId, checkId: id }),
+      'incident evaluation failed',
+    )
   })
 })
 
