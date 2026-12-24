@@ -19,7 +19,7 @@ export const HeaderRows = withForm({
           >
             {headers.state.value.length > 0 && (
               <RowList>
-                {headers.state.value.map((_, index) => (
+                {headers.state.value.map((header, index) => (
                   <Row
                     key={index}
                     className="sm:grid-cols-[2fr_3fr]"
@@ -33,7 +33,8 @@ export const HeaderRows = withForm({
                           labelHidden
                           placeholder="Name"
                           autoComplete="off"
-                          autoFocus
+                          // New rows only: a saved header always has a name.
+                          autoFocus={header.name === ''}
                           className={CELL_CLASS}
                         />
                       )}

@@ -1,9 +1,10 @@
 import { describe, expect, test } from 'vite-plus/test'
 
-import { createCheckSchema } from '@curlprit/db/checks'
+import { createCheckSchema, type Assertion, type CreateCheck } from '@curlprit/db/checks'
 
 import {
   checkFormDefaults,
+  toCheckFormValues,
   toCreateCheckInput,
   validateCheckForm,
   type AssertionValues,
@@ -90,6 +91,57 @@ describe('toCreateCheckInput', () => {
     expect(toCreateCheckInput(values({ assertions: [status('201')] })).assertions).toEqual([
       { source: 'status', operator: 'equals', value: 201 },
     ])
+  })
+})
+
+describe('toCheckFormValues', () => {
+  const saved: CreateCheck = {
+    name: 'Create order',
+    type: 'http',
+    config: {
+      method: 'POST',
+      url: 'https://api.example.com/orders',
+      headers: [{ name: 'Accept', value: '*/*' }],
+      body: { type: 'json', content: '{"sku":"a1"}' },
+    },
+    assertions: [],
+    intervalSeconds: 45,
+    timeoutMs: 2_500,
+    isActive: false,
+  }
+  const roundTrip = (check: CreateCheck) => toCreateCheckInput(toCheckFormValues(check))
+
+  test.each([
+    ['a JSON body', saved.config.body],
+    ['a raw body', { type: 'raw' as const, content: 'sku=a1' }],
+    ['no body', null],
+  ])('an unchanged check with %s saves as it was', (_case, body) => {
+    const check = { ...saved, config: { ...saved.config, body } }
+    expect(roundTrip(check)).toEqual(check)
+  })
+
+  test.each<Assertion>([
+    { source: 'status', operator: 'not_equals', value: 500 },
+    { source: 'json', operator: 'contains', path: '$.id', value: '42' },
+    { source: 'json', operator: 'matches', path: '$.id', value: '^"a"$' },
+    ...[42, '42', true, 'true', null, 'null', 'paid', '', '"42"', '{"a":1}'].map((value) => ({
+      source: 'json' as const,
+      operator: 'equals' as const,
+      path: '$.id',
+      value,
+    })),
+  ])('an unchanged assertion saves as it was: %j', (assertion) => {
+    expect(roundTrip({ ...saved, assertions: [assertion] }).assertions).toEqual([assertion])
+  })
+
+  test('shows text without quotes unless it would read as another value', () => {
+    const shown = (value: string) =>
+      toCheckFormValues({
+        ...saved,
+        assertions: [{ source: 'json', operator: 'equals', path: '$.id', value }],
+      }).assertions[0]?.value
+    expect(shown('paid')).toBe('paid')
+    expect(shown('42')).toBe('"42"')
   })
 })
 

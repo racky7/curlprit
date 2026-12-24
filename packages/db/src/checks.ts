@@ -162,6 +162,8 @@ export type RunErrorType =
   | 'never_started'
 /** What a caller sends; fields with defaults are optional. */
 export type CreateCheckInput = z.input<typeof createCheckSchema>
+/** The fields to change; the rest keep their stored values. */
+export type UpdateCheckInput = z.input<typeof updateCheckSchema>
 /** What to store, with defaults applied. */
 export type CreateCheck = z.output<typeof createCheckSchema>
 export type UpdateCheck = z.output<typeof updateCheckSchema>

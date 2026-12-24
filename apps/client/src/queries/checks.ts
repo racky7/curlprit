@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { ApiError, apiClient, getDataOrThrow } from '@/lib/api'
 import { queryClient } from '@/lib/query'
-import type { CreateCheckInput } from '@curlprit/db/checks'
+import type { CreateCheckInput, UpdateCheckInput } from '@curlprit/db/checks'
 
 export const CHECKS_QUERY_KEY = ['checks'] as const
 
@@ -47,6 +47,16 @@ export async function fetchCheck(id: string) {
 export async function createCheck(input: CreateCheckInput) {
   const { check } = await getDataOrThrow(apiClient.api.checks.$post({ json: input }))
   await queryClient.invalidateQueries({ queryKey: CHECKS_QUERY_KEY })
+  return check
+}
+
+export async function updateCheck(id: string, input: UpdateCheckInput) {
+  const { check } = await getDataOrThrow(
+    apiClient.api.checks[':id'].$patch({ param: { id }, json: input }),
+  )
+  queryClient.setQueryData(checkQueryOptions(id).queryKey, check)
+  // Only the list: the check is already up to date, and an edit doesn't change its runs.
+  await queryClient.invalidateQueries({ queryKey: CHECKS_QUERY_KEY, exact: true })
   return check
 }
 
