@@ -2,7 +2,13 @@ import { expect, test } from 'vite-plus/test'
 
 import type { Assertion } from '@curlprit/db/checks'
 
-import { describeAssertion, formatDuration, formatInterval, formatTime } from './check-format'
+import {
+  describeAssertion,
+  formatDuration,
+  formatElapsed,
+  formatInterval,
+  formatTime,
+} from './check-format'
 
 test.each([
   [10, '10 seconds'],
@@ -20,6 +26,19 @@ test.each([
 test('formats a response time', () => {
   expect(formatDuration(98)).toBe('98 ms')
   expect(formatDuration(10_000)).toBe('10,000 ms')
+})
+
+test.each([
+  [-5, '0s'],
+  [45, '45s'],
+  [725, '12m 5s'],
+  [10_800, '3h 0m'],
+  [187_200, '2d 4h'],
+])('formats %s elapsed seconds as %s', (seconds, text) => {
+  const from = '2026-01-01T10:00:00.000Z'
+  const to = Date.parse(from) + seconds * 1_000
+  expect(formatElapsed(from, to)).toBe(text)
+  expect(formatElapsed(from, new Date(to).toISOString())).toBe(text)
 })
 
 test('formats a time with its date and seconds', () => {
