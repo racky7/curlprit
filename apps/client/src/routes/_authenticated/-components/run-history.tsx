@@ -13,30 +13,34 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDuration, formatTime } from '@/lib/check-format'
-import { runsQueryOptions } from '@/queries/runs'
+import { runsQueryOptions, type RunPeriod } from '@/queries/runs'
 
 import NoRuns from './no-runs'
 import RunDetails from './run-details'
 import RunStatus from './run-status'
 
-/** Every run of a check, newest first. The open run comes from the URL. */
+/**
+ * A check's runs, newest first, optionally only those in a period. The open run is the page's `run`
+ * search param.
+ */
 export default function RunHistory({
   checkId,
+  period,
   openRunId,
 }: {
   checkId: string
+  period?: RunPeriod
   openRunId?: string
 }) {
   const { data, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } =
-    useSuspenseInfiniteQuery(runsQueryOptions(checkId))
+    useSuspenseInfiniteQuery(runsQueryOptions(checkId, period))
   const navigate = useNavigate()
   const runs = data.pages.flatMap((page) => page.runs)
 
   const linkTo = (run?: string) =>
     ({
-      to: '/checks/$checkId/history',
-      params: { checkId },
-      search: { run },
+      to: '.',
+      search: (previous: object) => ({ ...previous, run }),
       // Keeps the place in the list.
       resetScroll: false,
     }) as const

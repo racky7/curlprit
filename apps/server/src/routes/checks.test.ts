@@ -344,6 +344,14 @@ describe('runs', () => {
     expect(body.hasMore).toBe(false)
   })
 
+  test('can be limited to a period', async () => {
+    const { id } = await createCheck()
+    const runs = await insertRuns(id, 0, 5)
+    const query = `from=${minutesLater(1).toISOString()}&before=${minutesLater(3).toISOString()}`
+    const { body } = await request('GET', `/${id}/runs?${query}`)
+    expect(body.runs.map((run: { id: string }) => run.id)).toEqual([runs[2]?.id, runs[1]?.id])
+  })
+
   test('returns one run with everything', async () => {
     const { id: checkId } = await createCheck()
     const details = {
@@ -382,6 +390,7 @@ describe('runs', () => {
     ['/not-a-uuid/runs', 'id'],
     [`/${MISSING_ID}/runs/not-a-uuid`, 'runId'],
     [`/${MISSING_ID}/runs?before=yesterday`, 'before'],
+    [`/${MISSING_ID}/runs?from=yesterday`, 'from'],
   ])('answers 400 for %s', async (path, field) => {
     const { status, body } = await request('GET', path)
     expect(status).toBe(400)

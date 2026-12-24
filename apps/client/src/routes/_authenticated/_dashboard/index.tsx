@@ -8,8 +8,8 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { checksQueryOptions } from '@/queries/checks'
 
+import LoadError from '../-components/load-error'
 import ChecksTable from './-components/checks-table'
-import LoadError from './-components/load-error'
 
 export const Route = createFileRoute('/_authenticated/_dashboard/')({
   loader: async ({ context }) => {

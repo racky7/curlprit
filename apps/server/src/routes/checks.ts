@@ -15,15 +15,11 @@ const runParams = validate(
   'param',
   z.object({ id: z.uuid('Not a valid check id'), runId: z.uuid('Not a valid run id') }),
 )
-const runsQuery = validate(
-  'query',
-  z.object({
-    before: z.iso
-      .datetime('Not a valid time')
-      .transform((time) => new Date(time))
-      .optional(),
-  }),
-)
+const time = z.iso
+  .datetime('Not a valid time')
+  .transform((value) => new Date(value))
+  .optional()
+const runsQuery = validate('query', z.object({ from: time, before: time }))
 const NOT_FOUND = { error: 'Check not found' }
 
 /** Takes the database so tests can pass their own. */
@@ -63,7 +59,7 @@ export function createChecksRoutes(db: Db) {
     .get('/:id/runs', params, runsQuery, async function handleListRuns(c) {
       const { id } = c.req.valid('param')
       if (!(await getCheck(db, id))) return c.json(NOT_FOUND, 404)
-      return c.json(await listRuns(db, id, c.req.valid('query').before))
+      return c.json(await listRuns(db, id, c.req.valid('query')))
     })
     .get('/:id/runs/:runId', runParams, async function handleGetRun(c) {
       const { id, runId } = c.req.valid('param')

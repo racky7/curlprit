@@ -1,4 +1,4 @@
-import { and, desc, eq, lt } from 'drizzle-orm'
+import { and, desc, eq, gte, lt } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
@@ -8,9 +8,14 @@ const PAGE_SIZE = 50
 
 /**
  * A page of a check's runs, newest first, without the large fields. `before` continues after an
- * earlier page: unlike page numbers, it isn't thrown off by new runs arriving at the top.
+ * earlier page: unlike page numbers, it isn't thrown off by new runs arriving at the top. `from` leaves
+ * out runs due earlier than that.
  */
-export async function listRuns(db: Db, checkId: string, before?: Date) {
+export async function listRuns(
+  db: Db,
+  checkId: string,
+  { from, before }: { from?: Date; before?: Date } = {},
+) {
   const runs = await db
     .select({
       id: checkRun.id,
@@ -21,7 +26,13 @@ export async function listRuns(db: Db, checkId: string, before?: Date) {
       responseStatus: checkRun.responseStatus,
     })
     .from(checkRun)
-    .where(and(eq(checkRun.checkId, checkId), before && lt(checkRun.scheduledAt, before)))
+    .where(
+      and(
+        eq(checkRun.checkId, checkId),
+        from && gte(checkRun.scheduledAt, from),
+        before && lt(checkRun.scheduledAt, before),
+      ),
+    )
     .orderBy(desc(checkRun.scheduledAt))
     // One extra tells whether there are more.
     .limit(PAGE_SIZE + 1)

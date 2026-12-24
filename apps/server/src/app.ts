@@ -8,6 +8,7 @@ import { env } from './lib/env'
 import { handleError } from './lib/handle-error'
 import type { AppEnv } from './lib/require-session'
 import { createChecksRoutes } from './routes/checks'
+import { createIncidentsRoutes } from './routes/incidents'
 
 const routes = new Hono<AppEnv>()
   .use('/api/*', cors({ origin: env.WEB_ORIGIN, credentials: true }))
@@ -35,6 +36,7 @@ const routes = new Hono<AppEnv>()
     })
   })
   .route('/api/checks', createChecksRoutes(db))
+  .route('/api/incidents', createIncidentsRoutes(db))
 
 export const app = routes.onError(handleError)
 
