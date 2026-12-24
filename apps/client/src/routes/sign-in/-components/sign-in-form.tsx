@@ -57,13 +57,20 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
                 <field.TextField
                   label="Email"
                   type="email"
+                  placeholder="you@example.com"
                   autoComplete="email"
                   disabled={isSubmitting}
                 />
               )}
             </form.AppField>
             <form.AppField name="password">
-              {(field) => <field.PasswordField label="Password" disabled={isSubmitting} />}
+              {(field) => (
+                <field.PasswordField
+                  label="Password"
+                  placeholder="Enter your password"
+                  disabled={isSubmitting}
+                />
+              )}
             </form.AppField>
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
               {(submitError) => {

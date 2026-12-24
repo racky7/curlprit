@@ -9,8 +9,8 @@ type Validated<Target extends string, Schema extends z.ZodType> = {
   out: { [K in Target]: z.output<Schema> }
 }
 
-/** Validates the JSON body or path params with Zod, and answers 400 with field-level issues. */
-export function validate<Target extends 'json' | 'param', Schema extends z.ZodType>(
+/** Validates the JSON body, path params or query with Zod, and answers 400 with field-level issues. */
+export function validate<Target extends 'json' | 'param' | 'query', Schema extends z.ZodType>(
   target: Target,
   schema: Schema,
 ) {

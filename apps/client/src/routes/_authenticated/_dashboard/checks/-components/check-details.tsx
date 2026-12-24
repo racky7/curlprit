@@ -14,14 +14,18 @@ export default function CheckDetails({ check }: { check: Check }) {
     <Card className="gap-0 divide-y py-0 *:p-6">
       <FormSection title="Request">
         <dl className="flex flex-col gap-4">
-          <Detail label="Method">{method}</Detail>
-          <Detail label="URL">{url}</Detail>
+          <Detail label="Method">
+            <span className="font-mono">{method}</span>
+          </Detail>
+          <Detail label="URL">
+            <span className="font-mono wrap-anywhere">{url}</span>
+          </Detail>
           <Detail label="Headers">
             {headers.length === 0
               ? 'None'
               : headers.map(({ name, value }, index) => (
                   // Names can repeat, and this list never changes order.
-                  <div key={index}>
+                  <div key={index} className="font-mono wrap-anywhere">
                     {name}: {value}
                   </div>
                 ))}
@@ -64,7 +68,7 @@ function Detail({ label, children }: React.PropsWithChildren<{ label: string }>)
   return (
     <div className="grid gap-1 sm:grid-cols-[12rem_minmax(0,1fr)]">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono">{children}</dd>
+      <dd className="tabular-nums">{children}</dd>
     </div>
   )
 }

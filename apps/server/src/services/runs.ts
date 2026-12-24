@@ -1,0 +1,37 @@
+import { and, desc, eq, lt } from 'drizzle-orm'
+
+import { schema, type Db } from '@curlprit/db'
+
+const { checkRun } = schema
+
+const PAGE_SIZE = 50
+
+/**
+ * A page of a check's runs, newest first, without the large fields. `before` continues after an
+ * earlier page: unlike page numbers, it isn't thrown off by new runs arriving at the top.
+ */
+export async function listRuns(db: Db, checkId: string, before?: Date) {
+  const runs = await db
+    .select({
+      id: checkRun.id,
+      scheduledAt: checkRun.scheduledAt,
+      status: checkRun.status,
+      durationMs: checkRun.durationMs,
+      errorMessage: checkRun.errorMessage,
+      responseStatus: checkRun.responseStatus,
+    })
+    .from(checkRun)
+    .where(and(eq(checkRun.checkId, checkId), before && lt(checkRun.scheduledAt, before)))
+    .orderBy(desc(checkRun.scheduledAt))
+    // One extra tells whether there are more.
+    .limit(PAGE_SIZE + 1)
+  return { runs: runs.slice(0, PAGE_SIZE), hasMore: runs.length > PAGE_SIZE }
+}
+
+export async function getRun(db: Db, checkId: string, runId: string) {
+  const [run] = await db
+    .select()
+    .from(checkRun)
+    .where(and(eq(checkRun.id, runId), eq(checkRun.checkId, checkId)))
+  return run
+}

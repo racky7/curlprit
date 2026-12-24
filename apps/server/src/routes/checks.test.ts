@@ -67,6 +67,8 @@ test.each([
   ['GET', `/${MISSING_ID}`],
   ['PATCH', `/${MISSING_ID}`],
   ['DELETE', `/${MISSING_ID}`],
+  ['GET', `/${MISSING_ID}/runs`],
+  ['GET', `/${MISSING_ID}/runs/${MISSING_ID}`],
 ])('%s %s needs a session', async (method, path) => {
   const body = method === 'POST' || method === 'PATCH' ? input : undefined
   expect(await request(method, path, body, visitorApp)).toEqual({
@@ -212,4 +214,127 @@ test('delete removes only that check', async () => {
   expect(await request('DELETE', `/${removed.id}`)).toEqual({ status: 204, body: null })
   expect((await request('GET', `/${removed.id}`)).status).toBe(404)
   expect((await request('GET')).body).toEqual({ checks: [kept] })
+})
+
+describe('runs', () => {
+  const DUE_AT = new Date('2026-01-01T10:00:00Z')
+  const minutesLater = (minutes: number) => new Date(DUE_AT.getTime() + minutes * 60_000)
+
+  async function insertRuns(checkId: string, from: number, count: number) {
+    const runs = Array.from({ length: count }, (_, index) => ({
+      checkId,
+      scheduledAt: minutesLater(from + index),
+    }))
+    return db.insert(schema.checkRun).values(runs).returning()
+  }
+
+  test('lists the newest first, without the large fields', async () => {
+    const { id } = await createCheck()
+    const other = await createCheck()
+    await insertRuns(other.id, 0, 1)
+    await db.insert(schema.checkRun).values([
+      { checkId: id, scheduledAt: minutesLater(0) },
+      {
+        checkId: id,
+        scheduledAt: minutesLater(1),
+        status: 'failed',
+        durationMs: 120,
+        errorType: 'assertion',
+        errorMessage: 'Expected a 2xx status, got 500',
+        responseStatus: 500,
+        responseBody: 'down',
+      },
+    ])
+
+    const { status, body } = await request('GET', `/${id}/runs`)
+    expect(status).toBe(200)
+    expect(body).toEqual({
+      hasMore: false,
+      runs: [
+        {
+          id: expect.any(String),
+          scheduledAt: minutesLater(1).toISOString(),
+          status: 'failed',
+          durationMs: 120,
+          errorMessage: 'Expected a 2xx status, got 500',
+          responseStatus: 500,
+        },
+        expect.objectContaining({
+          scheduledAt: minutesLater(0).toISOString(),
+          status: 'pending',
+        }),
+      ],
+    })
+  })
+
+  test('paging shows every run once, even if one arrives in between', async () => {
+    const { id } = await createCheck()
+    const inserted = await insertRuns(id, 0, 120)
+
+    const seen: string[] = []
+    const pageSizes: number[] = []
+    let query = ''
+    for (let hasMore = true; hasMore;) {
+      const { body } = await request('GET', `/${id}/runs${query}`)
+      if (seen.length === 0) await insertRuns(id, 500, 1)
+      seen.push(...body.runs.map((run: { id: string }) => run.id))
+      pageSizes.push(body.runs.length)
+      query = `?before=${body.runs.at(-1).scheduledAt}`
+      hasMore = body.hasMore
+    }
+    expect(pageSizes).toEqual([50, 50, 20])
+    expect(seen).toEqual(inserted.map((run) => run.id).reverse())
+  })
+
+  test('a full last page has no more', async () => {
+    const { id } = await createCheck()
+    await insertRuns(id, 0, 50)
+    const { body } = await request('GET', `/${id}/runs`)
+    expect(body.runs).toHaveLength(50)
+    expect(body.hasMore).toBe(false)
+  })
+
+  test('returns one run with everything', async () => {
+    const { id: checkId } = await createCheck()
+    const details = {
+      responseHeaders: { 'content-type': 'text/plain' },
+      responseBody: 'down',
+      assertionResults: [
+        { assertion: input.assertions[0], passed: false, actual: '500', error: null },
+      ],
+    }
+    const [run] = await db
+      .insert(schema.checkRun)
+      .values({ checkId, scheduledAt: DUE_AT, status: 'failed', ...details } as never)
+      .returning()
+
+    const { status, body } = await request('GET', `/${checkId}/runs/${run?.id}`)
+    expect(status).toBe(200)
+    expect(body.run).toMatchObject({ id: run?.id, status: 'failed', ...details })
+  })
+
+  test('answers 404 for a missing check or run', async () => {
+    const { id } = await createCheck()
+    const other = await createCheck()
+    const [otherRun] = await insertRuns(other.id, 0, 1)
+
+    expect(await request('GET', `/${MISSING_ID}/runs`)).toEqual({
+      status: 404,
+      body: { error: 'Check not found' },
+    })
+    const runNotFound = { status: 404, body: { error: 'Run not found' } }
+    expect(await request('GET', `/${id}/runs/${MISSING_ID}`)).toEqual(runNotFound)
+    // A run is only found under its own check.
+    expect(await request('GET', `/${id}/runs/${otherRun?.id}`)).toEqual(runNotFound)
+  })
+
+  test.each([
+    ['/not-a-uuid/runs', 'id'],
+    [`/${MISSING_ID}/runs/not-a-uuid`, 'runId'],
+    [`/${MISSING_ID}/runs?before=yesterday`, 'before'],
+  ])('answers 400 for %s', async (path, field) => {
+    const { status, body } = await request('GET', path)
+    expect(status).toBe(400)
+    expect(body.issues[0].path).toBe(field)
+  })
 })

@@ -4,7 +4,7 @@ import Logo from '@/components/logo'
 import { returnPath } from '@/lib/return-path'
 import { getSessionFromQueryClient } from '@/queries/session'
 
-import ExampleIncident from './-components/example-incident'
+import ProductPreview from './-components/product-preview'
 import SignInForm from './-components/sign-in-form'
 
 type SignInSearch = { redirect?: string }
@@ -30,7 +30,7 @@ function SignInPage() {
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-8 py-12">
           <div className="flex flex-col gap-2">
             <h1 className="text-3xl">Sign in</h1>
-            <p className="text-muted-foreground text-base">
+            <p className="text-muted-foreground">
               This Curlprit instance has a single Owner account
             </p>
           </div>
@@ -38,12 +38,15 @@ function SignInPage() {
         </div>
       </main>
 
-      <aside className="bg-card hidden flex-col justify-center border-l px-12 py-8 lg:flex">
-        <div className="mx-auto flex w-full max-w-lg flex-col gap-6">
-          <h2 className="text-xl text-balance">
-            See why an API failed, with the evidence for every claim
-          </h2>
-          <ExampleIncident />
+      <aside className="bg-muted hidden flex-col justify-center border-l px-12 py-8 lg:flex">
+        <div className="mx-auto flex w-full max-w-lg flex-col gap-8">
+          <div className="flex flex-col gap-2">
+            <h2 className="text-3xl tracking-tight">Know if your API is working</h2>
+            <p className="text-foreground-2">
+              Curlprit calls your endpoints on a schedule and records every result
+            </p>
+          </div>
+          <ProductPreview />
         </div>
       </aside>
     </div>
