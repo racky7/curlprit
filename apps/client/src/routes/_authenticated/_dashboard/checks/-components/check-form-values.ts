@@ -3,6 +3,7 @@ import {
   createCheckSchema,
   methodAllowsBody,
   type Assertion,
+  type CreateCheck,
   type CreateCheckInput,
   type HttpMethod,
 } from '@curlprit/db/checks'
@@ -52,6 +53,19 @@ export const checkFormDefaults: CheckFormValues = {
   isActive: true,
 }
 
+/** The reverse of `toCreateCheckInput`: an unchanged form saves the same check. */
+export function toCheckFormValues(check: CreateCheck): CheckFormValues {
+  const { method, url, headers, body } = check.config
+  return {
+    name: check.name,
+    config: { method, url, headers, body: body ?? { type: 'none', content: '' } },
+    assertions: check.assertions.map(toAssertionValues),
+    intervalSeconds: check.intervalSeconds,
+    timeoutMs: String(check.timeoutMs),
+    isActive: check.isActive,
+  }
+}
+
 /** Converts without validating: the result may still break the rules in `createCheckSchema`. */
 export function toCreateCheckInput(values: CheckFormValues) {
   const { method, url, headers, body } = values.config
@@ -98,6 +112,20 @@ function toAssertion({ source, operator, path, value }: AssertionValues): Assert
   }
   if (operator === 'contains' || operator === 'matches') return { source, operator, path, value }
   return { source, operator: 'equals', path, value: toJsonScalar(value) }
+}
+
+function toAssertionValues(assertion: Assertion): AssertionValues {
+  const { source, operator, value } = assertion
+  if (source === 'status') return { source, operator, path: '', value: String(value) }
+  // Text is quoted only if it would be read back as something else, such as the text "42".
+  const isPlainText =
+    typeof value === 'string' && (operator !== 'equals' || toJsonScalar(value) === value)
+  return {
+    source,
+    operator,
+    path: assertion.path,
+    value: isPlainText ? value : JSON.stringify(value),
+  }
 }
 
 /** NaN for blank text, which `Number` would turn into 0. */

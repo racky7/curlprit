@@ -10,7 +10,7 @@ import { runsQueryOptions } from '@/queries/runs'
 
 import CheckStatus from '../-components/check-status'
 import LoadError from '../-components/load-error'
-import CheckDetails from './-components/check-details'
+import CheckForm from './-components/check-form'
 import DangerZone from './-components/danger-zone'
 import LastRun from './-components/last-run'
 import RunHistory from './-components/run-history'
@@ -79,8 +79,8 @@ function CheckPage() {
       <TabsContent value="history">
         <RunHistory checkId={checkId} openRunId={run} />
       </TabsContent>
-      <TabsContent value="settings" className="flex flex-col gap-6">
-        <CheckDetails check={check} />
+      <TabsContent value="settings" className="flex max-w-4xl flex-col gap-6">
+        <CheckForm check={check} />
         <DangerZone check={check} />
       </TabsContent>
     </Tabs>

@@ -1,4 +1,4 @@
-import { useNavigate } from '@tanstack/react-router'
+import { useNavigate, useRouter } from '@tanstack/react-router'
 import { CircleAlert } from 'lucide-react'
 import { useRef } from 'react'
 
@@ -6,12 +6,13 @@ import { submitErrorMessage, useAppForm } from '@/components/form'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { toast } from '@/components/ui/toast'
-import { createCheck } from '@/queries/checks'
+import { formatInterval } from '@/lib/check-format'
+import { createCheck, updateCheck, type Check } from '@/queries/checks'
 import { HTTP_METHODS, methodAllowsBody } from '@curlprit/db/checks'
 
 import { AssertionRows } from './assertion-rows'
 import { checkFormOptions } from './check-form-options'
-import { INTERVAL_STEPS, toCreateCheckInput } from './check-form-values'
+import { INTERVAL_STEPS, toCheckFormValues, toCreateCheckInput } from './check-form-values'
 import { FormSection } from './form-section'
 import { HeaderRows } from './header-rows'
 
@@ -23,12 +24,15 @@ const BODY_OPTIONS = [
   { value: 'raw', label: 'Raw' },
 ]
 
-export default function CheckForm() {
+/** Creates a check, or edits the one it is given. */
+export default function CheckForm({ check }: { check?: Check }) {
   const navigate = useNavigate()
+  const router = useRouter()
   const formRef = useRef<HTMLFormElement>(null)
 
   const form = useAppForm({
     ...checkFormOptions,
+    defaultValues: check ? toCheckFormValues(check) : checkFormOptions.defaultValues,
     canSubmitWhenInvalid: true,
     // The button is at the end of a long form, so the error may be off screen.
     onSubmitInvalid: () => {
@@ -38,17 +42,45 @@ export default function CheckForm() {
     },
     onSubmit: async ({ value, formApi }) => {
       formApi.setErrorMap({ onSubmit: undefined })
+      const { type, ...fields } = toCreateCheckInput(value)
       try {
-        const check = await createCheck(toCreateCheckInput(value))
-        toast.add({ type: 'success', title: 'Check created', description: check.name })
+        if (check) {
+          // Without the type, which can't change after the check is created.
+          const saved = await updateCheck(check.id, fields)
+          formApi.reset(toCheckFormValues(saved))
+          toast.add({ type: 'success', title: 'Changes saved', description: saved.name })
+        } else {
+          const created = await createCheck({ type, ...fields })
+          toast.add({ type: 'success', title: 'Check created', description: created.name })
+        }
       } catch (error) {
-        const message = error instanceof Error ? error.message : "Couldn't create the check."
+        const message = error instanceof Error ? error.message : "Couldn't save the check."
         formApi.setErrorMap({ onSubmit: { form: message, fields: {} } })
         return
       }
-      await navigate({ to: '/' })
+      // An edit stays on the page, whose breadcrumb gets the check's name from the route's loader.
+      await (check ? router.invalidate() : navigate({ to: '/' }))
     },
   })
+
+  // The API allows intervals that aren't one of the steps.
+  const interval = check?.intervalSeconds
+  const intervalSteps =
+    interval === undefined || INTERVAL_STEPS.some(({ value }) => value === interval)
+      ? INTERVAL_STEPS
+      : [
+          ...INTERVAL_STEPS,
+          // "45 seconds" → "45s"
+          {
+            value: interval,
+            label: formatInterval(interval).replace(/ (\w).*/, '$1'),
+            description: formatInterval(interval),
+          },
+        ].sort((a, b) => a.value - b.value)
+
+  const [submitLabel, submittingLabel] = check
+    ? ['Save changes', 'Saving…']
+    : ['Create check', 'Creating…']
 
   return (
     <form
@@ -155,7 +187,7 @@ export default function CheckForm() {
                         <field.StepSliderField
                           label="Frequency"
                           labelHidden
-                          steps={INTERVAL_STEPS}
+                          steps={intervalSteps}
                         />
                       )}
                     </form.AppField>
@@ -192,7 +224,7 @@ export default function CheckForm() {
                   }}
                 </form.Subscribe>
                 <div className="flex justify-end">
-                  <Button type="submit">{isSubmitting ? 'Creating…' : 'Create check'}</Button>
+                  <Button type="submit">{isSubmitting ? submittingLabel : submitLabel}</Button>
                 </div>
               </div>
             </Card>

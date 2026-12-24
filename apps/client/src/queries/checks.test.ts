@@ -10,6 +10,7 @@ import {
   deleteCheck,
   fetchCheck,
   fetchChecks,
+  updateCheck,
 } from './checks'
 
 const input: CreateCheckInput = {
@@ -79,6 +80,24 @@ test('passes on any other failure', async () => {
   await expect(fetchCheck('c1')).rejects.toThrow('Something went wrong')
   await expect(fetchChecks()).rejects.toThrow('Something went wrong')
   await expect(createCheck(input)).rejects.toThrow('Something went wrong')
+  await expect(updateCheck('c1', { name: 'x' })).rejects.toThrow('Something went wrong')
+})
+
+test('saves an edit, keeps the saved check and marks the list stale', async () => {
+  const list = checksQueryOptions().queryKey
+  const edited = checkQueryOptions('c1').queryKey
+  queryClient.setQueryData(list, [])
+  const fetchStub = stubFetch(async () => Response.json({ check: { id: 'c1', name: 'Renamed' } }))
+
+  expect(await updateCheck('c1', { name: 'Renamed' })).toEqual({ id: 'c1', name: 'Renamed' })
+
+  const [url, init] = fetchStub.mock.calls[0]!
+  expect(url).toBe('/api/checks/c1')
+  expect(init?.method).toBe('PATCH')
+  expect(init?.body).toBe(JSON.stringify({ name: 'Renamed' }))
+  expect(queryClient.getQueryData(edited)).toEqual({ id: 'c1', name: 'Renamed' })
+  expect(queryClient.getQueryState(edited)?.isInvalidated).toBe(false)
+  expect(queryClient.getQueryState(list)?.isInvalidated).toBe(true)
 })
 
 test('deletes a check and marks what is cached about it stale', async () => {
