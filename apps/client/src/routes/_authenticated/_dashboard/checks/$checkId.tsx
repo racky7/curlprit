@@ -40,7 +40,7 @@ function CheckLayout() {
   return (
     <div className="wrap-anywhere">
       {/* Joined to the breadcrumb bar: as wide as the shell, with the same left edge. */}
-      <div className="-mt-8 mb-8 mx-[calc(50%-50cqw)] border-b px-4 pt-1">
+      <div className="border-sidebar-border -mt-8 mb-8 mx-[calc(50%-50cqw)] border-b px-4 pt-1">
         <Tabs value={tabs.find(({ to }) => matchRoute({ to, params: { checkId } }))?.to ?? null}>
           <TabsList variant="line" aria-label="Check pages" className="-ml-2">
             {tabs.map(({ to, label }) => (

@@ -17,7 +17,7 @@ function CheckSettingsPage() {
   if (!check) return null
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <CheckForm check={check} />
       <DangerZone check={check} />
     </div>

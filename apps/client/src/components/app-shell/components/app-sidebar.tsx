@@ -12,10 +12,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  SidebarTrigger,
 } from '@/components/ui/sidebar'
 import type { Session } from '@/lib/auth-client'
 
-import { isNavActive, navItems, type NavItem } from '../nav'
+import { footerNavItems, isNavActive, navItems, type NavItem } from '../nav'
 import UserMenu from './user-menu'
 
 function NavItemButton({ item }: { item: NavItem }) {
@@ -39,16 +40,18 @@ type AppSidebarProps = { user: Session['user'] }
 
 export default function AppSidebar({ user }: AppSidebarProps) {
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
+    <Sidebar collapsible="icon" className="border-sidebar-border">
+      {/* Collapsed to icons, only the toggle shows. */}
+      <SidebarHeader className="flex-row items-center justify-between group-data-[collapsible=icon]:justify-center">
         <Link
           to="/"
           aria-label="curlprit, go to dashboard"
-          className="flex h-12 items-center gap-2 rounded-md px-2 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex h-12 items-center gap-2 rounded-md px-2 group-data-[collapsible=icon]:hidden"
         >
           <LogoMark className="text-foreground size-6" />
-          <Wordmark className="text-foreground text-lg group-data-[collapsible=icon]:hidden" />
+          <Wordmark className="text-foreground text-lg" />
         </Link>
+        <SidebarTrigger className="text-muted-foreground max-md:hidden" />
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
@@ -63,6 +66,9 @@ export default function AppSidebar({ user }: AppSidebarProps) {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
+          {footerNavItems.map((item) => (
+            <NavItemButton key={item.to} item={item} />
+          ))}
           <SidebarMenuItem>
             <UserMenu user={user} />
           </SidebarMenuItem>

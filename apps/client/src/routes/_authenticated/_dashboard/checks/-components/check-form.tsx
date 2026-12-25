@@ -86,7 +86,6 @@ export default function CheckForm({ check }: { check?: Check }) {
     <form
       ref={formRef}
       noValidate
-      className="max-w-4xl"
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
@@ -108,7 +107,7 @@ export default function CheckForm({ check }: { check?: Check }) {
                 </form.AppField>
               </div>
 
-              <div className="flex flex-col gap-6">
+              <div className="flex flex-col gap-6 *:max-w-form">
                 <form.AppField name="name">
                   {(field) => (
                     <field.TextField
@@ -143,7 +142,7 @@ export default function CheckForm({ check }: { check?: Check }) {
                 </div>
               </div>
 
-              <div>
+              <div className="*:max-w-form">
                 <HeaderRows form={form} />
               </div>
 
@@ -154,7 +153,7 @@ export default function CheckForm({ check }: { check?: Check }) {
               >
                 {(bodyType) =>
                   bodyType && (
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-3 *:max-w-form">
                       <form.AppField name="config.body.type">
                         {(field) => <field.SegmentedField label="Body" options={BODY_OPTIONS} />}
                       </form.AppField>
@@ -175,11 +174,11 @@ export default function CheckForm({ check }: { check?: Check }) {
                 }
               </form.Subscribe>
 
-              <div>
+              <div className="*:max-w-form">
                 <AssertionRows form={form} />
               </div>
 
-              <div>
+              <div className="*:max-w-form">
                 <FormSection title="Frequency" description="How often Curlprit sends this request.">
                   <div className="flex flex-col gap-6">
                     <form.AppField name="intervalSeconds">

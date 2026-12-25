@@ -9,3 +9,8 @@ export async function signInWithEmail(credentials: { email: string; password: st
   const { error } = await authClient.signIn.email(credentials)
   if (error) throw new Error(error.message ?? "Couldn't sign in. Try again.")
 }
+
+export async function updateUserName(name: string) {
+  const { error } = await authClient.updateUser({ name })
+  if (error) throw new Error(error.message ?? "Couldn't save your name. Try again.")
+}

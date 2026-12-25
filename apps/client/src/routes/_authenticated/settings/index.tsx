@@ -1,12 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
-import { PageHeader } from '@/components/app-shell'
-
+/** Settings has no page of its own: open the first tab. */
 export const Route = createFileRoute('/_authenticated/settings/')({
-  staticData: { crumb: 'Settings' },
-  component: SettingsPage,
+  beforeLoad: () => {
+    throw redirect({ to: '/settings/account', replace: true })
+  },
 })
-
-function SettingsPage() {
-  return <PageHeader title="Settings" />
-}

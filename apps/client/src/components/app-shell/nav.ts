@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings, Siren, type LucideIcon } from 'lucide-react'
+import { Activity, Settings, Zap, type LucideIcon } from 'lucide-react'
 
 import type { FileRoutesByTo } from '@/routeTree.gen'
 
@@ -13,12 +13,14 @@ export interface NavItem {
   activeFor?: readonly string[]
 }
 
-/** Primary sidebar navigation. Profile lives in the user menu in the sidebar footer. */
+/** Primary sidebar navigation: the pages used day to day, at the top. */
 export const navItems: NavItem[] = [
-  { title: 'Dashboard', to: '/', icon: LayoutDashboard, activeFor: ['/checks'] },
-  { title: 'Incidents', to: '/incidents', icon: Siren },
-  { title: 'Settings', to: '/settings', icon: Settings },
+  { title: 'Dashboard', to: '/', icon: Activity, activeFor: ['/checks'] },
+  { title: 'Incidents', to: '/incidents', icon: Zap },
 ]
+
+/** Pinned to the sidebar footer, above the user menu (which also links to Settings › Account). */
+export const footerNavItems: NavItem[] = [{ title: 'Settings', to: '/settings', icon: Settings }]
 
 function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix.replace(/\/$/, '')}/`)
