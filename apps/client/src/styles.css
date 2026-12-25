@@ -60,13 +60,13 @@
   --chart-3: var(--timing-tls);
   --chart-4: var(--timing-ttfb);
   --chart-5: var(--timing-download);
-  --sidebar: #f6f5f1;
+  --sidebar: #efede7; /* a step darker than the page, so the content area reads as the focus */
   --sidebar-foreground: #4f4c45;
   --sidebar-primary: #1c1b18;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #efede6;
+  --sidebar-accent: #e4e1d8;
   --sidebar-accent-foreground: #1c1b18;
-  --sidebar-border: #dcd9cf;
+  --sidebar-border: #e4e1d9; /* the app frame: sidebar edge, header and tab bars; lighter than card borders */
   --sidebar-ring: #2f5fd0;
 }
 
@@ -108,13 +108,13 @@
   --info: #8ab4ff;
   --info-bg: #16264a;
 
-  --sidebar: #111210;
+  --sidebar: #0b0c0a; /* a step darker than the page, so the content area reads as the focus */
   --sidebar-foreground: #b9b7ae;
   --sidebar-primary: #ecebe6;
   --sidebar-primary-foreground: #141412;
   --sidebar-accent: #232420;
   --sidebar-accent-foreground: #ecebe6;
-  --sidebar-border: #30312c;
+  --sidebar-border: #252621; /* the app frame: sidebar edge, header and tab bars; lighter than card borders */
   --sidebar-ring: #8ab4ff;
 }
 
@@ -187,6 +187,8 @@
 
 /* Type scale: 13 small/mono · 14 body · 16 section title · 18 dialog title · 24 page title · 30 display */
 @theme {
+  /* How wide a form's fields grow, inside cards that fill the page (max-w-form). */
+  --container-form: 42rem;
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.5;
   --text-sm: 0.875rem;

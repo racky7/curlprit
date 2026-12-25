@@ -13,12 +13,14 @@ import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as AuthenticatedSplatRouteImport } from './routes/_authenticated/$'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/_dashboard'
 import { Route as AuthenticatedIncidentsRouteImport } from './routes/_authenticated/incidents'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as SignInIndexRouteImport } from './routes/sign-in/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/_dashboard/index'
 import { Route as AuthenticatedIncidentsIndexRouteImport } from './routes/_authenticated/incidents/index'
 import { Route as AuthenticatedIncidentsIncidentIdRouteImport } from './routes/_authenticated/incidents/$incidentId'
-import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
+import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
+import { Route as AuthenticatedSettingsIntegrationsRouteImport } from './routes/_authenticated/settings/integrations'
 import { Route as AuthenticatedDashboardChecksCheckIdRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId'
 import { Route as AuthenticatedDashboardChecksNewRouteImport } from './routes/_authenticated/_dashboard/checks/new'
 import { Route as AuthenticatedDashboardChecksCheckIdIndexRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId/index'
@@ -41,6 +43,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
 const AuthenticatedIncidentsRoute = AuthenticatedIncidentsRouteImport.update({
   id: '/incidents',
   path: '/incidents',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const SignInIndexRoute = SignInIndexRouteImport.update({
@@ -66,17 +73,23 @@ const AuthenticatedIncidentsIncidentIdRoute =
     path: '/$incidentId',
     getParentRoute: () => AuthenticatedIncidentsRoute,
   } as any)
-const AuthenticatedProfileIndexRoute =
-  AuthenticatedProfileIndexRouteImport.update({
-    id: '/profile/',
-    path: '/profile/',
-    getParentRoute: () => AuthenticatedRoute,
-  } as any)
 const AuthenticatedSettingsIndexRoute =
   AuthenticatedSettingsIndexRouteImport.update({
-    id: '/settings/',
-    path: '/settings/',
-    getParentRoute: () => AuthenticatedRoute,
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsAccountRoute =
+  AuthenticatedSettingsAccountRouteImport.update({
+    id: '/account',
+    path: '/account',
+    getParentRoute: () => AuthenticatedSettingsRoute,
+  } as any)
+const AuthenticatedSettingsIntegrationsRoute =
+  AuthenticatedSettingsIntegrationsRouteImport.update({
+    id: '/integrations',
+    path: '/integrations',
+    getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
 const AuthenticatedDashboardChecksCheckIdRoute =
   AuthenticatedDashboardChecksCheckIdRouteImport.update({
@@ -113,10 +126,12 @@ export interface FileRoutesByFullPath {
   '/': typeof AuthenticatedDashboardIndexRoute
   '/$': typeof AuthenticatedSplatRoute
   '/incidents': typeof AuthenticatedIncidentsRouteWithChildren
+  '/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/sign-in/': typeof SignInIndexRoute
   '/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/incidents/': typeof AuthenticatedIncidentsIndexRoute
-  '/profile/': typeof AuthenticatedProfileIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
@@ -129,8 +144,9 @@ export interface FileRoutesByTo {
   '/$': typeof AuthenticatedSplatRoute
   '/sign-in': typeof SignInIndexRoute
   '/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
+  '/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/incidents': typeof AuthenticatedIncidentsIndexRoute
-  '/profile': typeof AuthenticatedProfileIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
   '/checks/$checkId/history': typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
@@ -143,11 +159,13 @@ export interface FileRoutesById {
   '/_authenticated/$': typeof AuthenticatedSplatRoute
   '/_authenticated/_dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/_authenticated/incidents': typeof AuthenticatedIncidentsRouteWithChildren
+  '/_authenticated/settings': typeof AuthenticatedSettingsRouteWithChildren
   '/sign-in/': typeof SignInIndexRoute
   '/_authenticated/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
+  '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
+  '/_authenticated/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/_authenticated/_dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/incidents/': typeof AuthenticatedIncidentsIndexRoute
-  '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/_dashboard/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/_authenticated/_dashboard/checks/new': typeof AuthenticatedDashboardChecksNewRoute
@@ -161,10 +179,12 @@ export interface FileRouteTypes {
     | '/'
     | '/$'
     | '/incidents'
+    | '/settings'
     | '/sign-in/'
     | '/incidents/$incidentId'
+    | '/settings/account'
+    | '/settings/integrations'
     | '/incidents/'
-    | '/profile/'
     | '/settings/'
     | '/checks/$checkId'
     | '/checks/new'
@@ -177,8 +197,9 @@ export interface FileRouteTypes {
     | '/$'
     | '/sign-in'
     | '/incidents/$incidentId'
+    | '/settings/account'
+    | '/settings/integrations'
     | '/incidents'
-    | '/profile'
     | '/settings'
     | '/checks/new'
     | '/checks/$checkId/history'
@@ -190,11 +211,13 @@ export interface FileRouteTypes {
     | '/_authenticated/$'
     | '/_authenticated/_dashboard'
     | '/_authenticated/incidents'
+    | '/_authenticated/settings'
     | '/sign-in/'
     | '/_authenticated/incidents/$incidentId'
+    | '/_authenticated/settings/account'
+    | '/_authenticated/settings/integrations'
     | '/_authenticated/_dashboard/'
     | '/_authenticated/incidents/'
-    | '/_authenticated/profile/'
     | '/_authenticated/settings/'
     | '/_authenticated/_dashboard/checks/$checkId'
     | '/_authenticated/_dashboard/checks/new'
@@ -238,6 +261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIncidentsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/sign-in/': {
       id: '/sign-in/'
       path: '/sign-in'
@@ -266,19 +296,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIncidentsIncidentIdRouteImport
       parentRoute: typeof AuthenticatedIncidentsRoute
     }
-    '/_authenticated/profile/': {
-      id: '/_authenticated/profile/'
-      path: '/profile'
-      fullPath: '/profile/'
-      preLoaderRoute: typeof AuthenticatedProfileIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
     '/_authenticated/settings/': {
       id: '/_authenticated/settings/'
-      path: '/settings'
+      path: '/'
       fullPath: '/settings/'
       preLoaderRoute: typeof AuthenticatedSettingsIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/account': {
+      id: '/_authenticated/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
+    }
+    '/_authenticated/settings/integrations': {
+      id: '/_authenticated/settings/integrations'
+      path: '/integrations'
+      fullPath: '/settings/integrations'
+      preLoaderRoute: typeof AuthenticatedSettingsIntegrationsRouteImport
+      parentRoute: typeof AuthenticatedSettingsRoute
     }
     '/_authenticated/_dashboard/checks/$checkId': {
       id: '/_authenticated/_dashboard/checks/$checkId'
@@ -375,20 +412,36 @@ const AuthenticatedIncidentsRouteWithChildren =
     AuthenticatedIncidentsRouteChildren,
   )
 
+interface AuthenticatedSettingsRouteChildren {
+  AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
+  AuthenticatedSettingsIntegrationsRoute: typeof AuthenticatedSettingsIntegrationsRoute
+  AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+}
+
+const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
+  AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
+  AuthenticatedSettingsIntegrationsRoute:
+    AuthenticatedSettingsIntegrationsRoute,
+  AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+}
+
+const AuthenticatedSettingsRouteWithChildren =
+  AuthenticatedSettingsRoute._addFileChildren(
+    AuthenticatedSettingsRouteChildren,
+  )
+
 interface AuthenticatedRouteChildren {
   AuthenticatedSplatRoute: typeof AuthenticatedSplatRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedIncidentsRoute: typeof AuthenticatedIncidentsRouteWithChildren
-  AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
-  AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedSplatRoute: AuthenticatedSplatRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedIncidentsRoute: AuthenticatedIncidentsRouteWithChildren,
-  AuthenticatedProfileIndexRoute: AuthenticatedProfileIndexRoute,
-  AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

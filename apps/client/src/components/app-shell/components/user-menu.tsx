@@ -53,9 +53,9 @@ export default function UserMenu({ user }: UserMenuProps) {
             {email}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem render={<Link to="/profile" />}>
+          <DropdownMenuItem render={<Link to="/settings/account" />}>
             <UserRound aria-hidden />
-            Profile
+            Account
           </DropdownMenuItem>
           <ThemeOptions />
         </DropdownMenuGroup>
