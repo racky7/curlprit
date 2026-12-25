@@ -8,7 +8,7 @@ const tabs = [
   { to: '/settings/integrations', label: 'Integrations' },
 ] as const
 
-/** What every settings page shares: the tabs and the header. */
+/** What every settings page shares: the tabs, and a header named after the open tab. */
 export const Route = createFileRoute('/_authenticated/settings')({
   staticData: { crumb: 'Settings' },
   component: SettingsLayout,
@@ -16,12 +16,13 @@ export const Route = createFileRoute('/_authenticated/settings')({
 
 function SettingsLayout() {
   const matchRoute = useMatchRoute()
+  const activeTab = tabs.find(({ to }) => matchRoute({ to }))
 
   return (
     <>
       {/* Joined to the breadcrumb bar: as wide as the shell, with the same left edge. */}
       <div className="border-sidebar-border -mt-8 mb-8 mx-[calc(50%-50cqw)] border-b px-4 pt-1">
-        <Tabs value={tabs.find(({ to }) => matchRoute({ to }))?.to ?? null}>
+        <Tabs value={activeTab?.to ?? null}>
           <TabsList variant="line" aria-label="Settings pages" className="-ml-2">
             {tabs.map(({ to, label }) => (
               <TabsTrigger
@@ -36,7 +37,7 @@ function SettingsLayout() {
           </TabsList>
         </Tabs>
       </div>
-      <PageHeader title="Settings" />
+      <PageHeader title={activeTab?.label ?? 'Settings'} />
       <Outlet />
     </>
   )

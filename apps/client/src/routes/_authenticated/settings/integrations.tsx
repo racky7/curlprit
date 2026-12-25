@@ -8,8 +8,7 @@ export const Route = createFileRoute('/_authenticated/settings/integrations')({
 
 function IntegrationsSettingsPage() {
   return (
-    <Card className="gap-1 p-6">
-      <h2>Integrations</h2>
+    <Card className="p-6">
       <p className="text-muted-foreground">Connected services will show up here.</p>
     </Card>
   )
