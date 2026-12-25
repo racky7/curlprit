@@ -119,7 +119,7 @@ describe('opening', () => {
 })
 
 describe('resolving', () => {
-  test('takes 2 passes in a row', async () => {
+  test('takes 2 passes in a row, and recovered at the first of them', async () => {
     await finishRuns(0, 'failed', 'failed')
     expect(await finishRuns(2, 'passed', 'failed', 'passed', 'passed')).toEqual([
       null,
@@ -128,7 +128,7 @@ describe('resolving', () => {
       'resolved',
     ])
     expect(await readIncidents()).toMatchObject([
-      { resolvedAt: minute(5.5), resolvedReason: 'recovered' },
+      { recoveredAt: minute(4), resolvedAt: minute(5.5), resolvedReason: 'recovered' },
     ])
   })
 

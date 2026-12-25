@@ -41,7 +41,7 @@ async function insertCheck(name: string) {
   return created.id
 }
 
-/** Opened at `opened` minutes, and resolved a minute later unless it's still open. */
+/** Opened at `opened` minutes, and recovered within a minute unless it's still open. */
 async function insertIncident(checkId: string, opened: number, isOpen = false) {
   const [created] = await db
     .insert(schema.incident)
@@ -49,7 +49,11 @@ async function insertIncident(checkId: string, opened: number, isOpen = false) {
       checkId,
       startedAt: minute(opened - 1),
       openedAt: minute(opened),
-      ...(!isOpen && { resolvedAt: minute(opened + 1), resolvedReason: 'recovered' }),
+      ...(!isOpen && {
+        recoveredAt: minute(opened + 0.5),
+        resolvedAt: minute(opened + 1),
+        resolvedReason: 'recovered',
+      }),
     })
     .returning()
   if (!created) throw new Error('Insert returned no incident')
@@ -85,6 +89,7 @@ test('lists open incidents first, then the newest', async () => {
     id: open,
     checkName: 'Second',
     startedAt: minute(4).toISOString(),
+    recoveredAt: null,
     resolvedAt: null,
     resolvedReason: null,
   })
@@ -117,6 +122,7 @@ test('returns one incident with its check, without the request headers', async (
         checkId,
         startedAt: minute(4).toISOString(),
         openedAt: minute(5).toISOString(),
+        recoveredAt: minute(5.5).toISOString(),
         resolvedAt: minute(6).toISOString(),
         resolvedReason: 'recovered',
         check: { name: 'Health check', method: 'GET', url: 'https://api.example.com/health' },

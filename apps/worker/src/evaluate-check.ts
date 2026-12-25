@@ -55,7 +55,11 @@ export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<Incid
       if (previous?.status === 'passed') {
         await tx
           .update(incident)
-          .set({ resolvedAt: now, resolvedReason: 'recovered' })
+          .set({
+            recoveredAt: previous.scheduledAt,
+            resolvedAt: now,
+            resolvedReason: 'recovered',
+          })
           .where(eq(incident.id, lastIncident.id))
         return { type: 'resolved', incidentId: lastIncident.id }
       }

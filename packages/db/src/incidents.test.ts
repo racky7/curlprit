@@ -32,7 +32,12 @@ afterAll(async () => {
 })
 
 test('a check has one open incident, and any number of resolved ones', async () => {
-  const resolved = { ...values, resolvedAt: OPENED_AT, resolvedReason: 'recovered' as const }
+  const resolved = {
+    ...values,
+    recoveredAt: OPENED_AT,
+    resolvedAt: OPENED_AT,
+    resolvedReason: 'recovered' as const,
+  }
   await db.insert(incident).values([resolved, resolved, values])
   await expect(db.insert(incident).values(values)).rejects.toMatchObject({
     cause: { code: UNIQUE_VIOLATION },
@@ -47,6 +52,16 @@ test.each([{ resolvedAt: OPENED_AT }, { resolvedReason: 'recovered' as const }])
     })
   },
 )
+
+test.each([
+  { resolvedAt: OPENED_AT, resolvedReason: 'recovered' as const },
+  { resolvedAt: OPENED_AT, resolvedReason: 'check_paused' as const, recoveredAt: OPENED_AT },
+  { recoveredAt: OPENED_AT },
+])('only a recovered incident has a recovery time, unlike %o', async (fields) => {
+  await expect(db.insert(incident).values({ ...values, ...fields })).rejects.toMatchObject({
+    cause: { code: CHECK_VIOLATION },
+  })
+})
 
 test('deleting a check deletes its incidents', async () => {
   await db.insert(incident).values(values)

@@ -80,7 +80,10 @@ function IncidentsPage() {
                       <IncidentStatus incident={incident} />
                     </TableCell>
                     <TableCell className="text-right">
-                      {formatElapsed(incident.startedAt, incident.resolvedAt ?? dataUpdatedAt)}
+                      {formatElapsed(
+                        incident.startedAt,
+                        incident.recoveredAt ?? incident.resolvedAt ?? dataUpdatedAt,
+                      )}
                     </TableCell>
                     <TableCell className="px-4.5 text-right">
                       {formatTime(incident.startedAt)}
