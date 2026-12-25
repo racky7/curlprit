@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, isNull, notInArray, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, notInArray } from 'drizzle-orm'
 import type * as z from 'zod'
 
 import { schema, type Db } from '@curlprit/db'
@@ -14,24 +14,20 @@ export type UpdateCheckResult =
   | { status: 'not-found' }
 
 /** Every check, newest first, with its last finished run: null if there is none yet. */
-export function listChecks(db: Db) {
-  // Lateral, so each check reads its newest runs from the index instead of its whole history.
-  const lastRun = db
-    .select({ status: checkRun.status, scheduledAt: checkRun.scheduledAt })
-    .from(checkRun)
-    .where(and(eq(checkRun.checkId, check.id), notInArray(checkRun.status, ['pending', 'running'])))
-    .orderBy(desc(checkRun.scheduledAt))
-    .limit(1)
-    .as('last_run')
-
-  return db
-    .select({
-      ...getTableColumns(check),
-      lastRun: { status: lastRun.status, scheduledAt: lastRun.scheduledAt },
-    })
-    .from(check)
-    .leftJoinLateral(lastRun, sql`true`)
-    .orderBy(desc(check.createdAt), desc(check.id))
+export async function listChecks(db: Db) {
+  const checks = await db.query.check.findMany({
+    orderBy: [desc(check.createdAt), desc(check.id)],
+    with: {
+      // Only the newest finished run of each check.
+      runs: {
+        columns: { status: true, scheduledAt: true },
+        where: notInArray(checkRun.status, ['pending', 'running']),
+        orderBy: desc(checkRun.scheduledAt),
+        limit: 1,
+      },
+    },
+  })
+  return checks.map(({ runs, ...fields }) => ({ ...fields, lastRun: runs[0] ?? null }))
 }
 
 export async function getCheck(db: Db, id: string): Promise<Check | undefined> {
