@@ -1,10 +1,10 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, isNull, notInArray, sql } from 'drizzle-orm'
 import type * as z from 'zod'
 
 import { schema, type Db } from '@curlprit/db'
 import { createCheckSchema, type CreateCheck, type UpdateCheck } from '@curlprit/db/checks'
 
-const { check, incident } = schema
+const { check, checkRun, incident } = schema
 
 export type Check = typeof check.$inferSelect
 
@@ -13,8 +13,25 @@ export type UpdateCheckResult =
   | { status: 'invalid'; error: z.ZodError }
   | { status: 'not-found' }
 
-export function listChecks(db: Db): Promise<Check[]> {
-  return db.select().from(check).orderBy(desc(check.createdAt), desc(check.id))
+/** Every check, newest first, with its last finished run: null if there is none yet. */
+export function listChecks(db: Db) {
+  // Lateral, so each check reads its newest runs from the index instead of its whole history.
+  const lastRun = db
+    .select({ status: checkRun.status, scheduledAt: checkRun.scheduledAt })
+    .from(checkRun)
+    .where(and(eq(checkRun.checkId, check.id), notInArray(checkRun.status, ['pending', 'running'])))
+    .orderBy(desc(checkRun.scheduledAt))
+    .limit(1)
+    .as('last_run')
+
+  return db
+    .select({
+      ...getTableColumns(check),
+      lastRun: { status: lastRun.status, scheduledAt: lastRun.scheduledAt },
+    })
+    .from(check)
+    .leftJoinLateral(lastRun, sql`true`)
+    .orderBy(desc(check.createdAt), desc(check.id))
 }
 
 export async function getCheck(db: Db, id: string): Promise<Check | undefined> {

@@ -8,6 +8,7 @@ import {
   formatElapsed,
   formatInterval,
   formatTime,
+  formatTimeAgo,
 } from './check-format'
 
 test.each([
@@ -39,6 +40,22 @@ test.each([
   const to = Date.parse(from) + seconds * 1_000
   expect(formatElapsed(from, to)).toBe(text)
   expect(formatElapsed(from, new Date(to).toISOString())).toBe(text)
+})
+
+test.each([
+  [-5, '0 seconds ago'],
+  [1, '1 second ago'],
+  [59.9, '59 seconds ago'],
+  [60, '1 minute ago'],
+  [450, '7 minutes ago'],
+  [3_599, '59 minutes ago'],
+  [7_200, '2 hours ago'],
+  [86_399, '23 hours ago'],
+  [86_400, '1 day ago'],
+  [864_000, '10 days ago'],
+])('formats a time %s seconds back as %s', (seconds, text) => {
+  const time = '2026-01-01T10:00:00.000Z'
+  expect(formatTimeAgo(time, Date.parse(time) + seconds * 1_000)).toBe(text)
 })
 
 test('formats a time with its date and seconds', () => {

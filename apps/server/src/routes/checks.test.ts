@@ -130,7 +130,15 @@ test('list returns every check, newest first', async () => {
   expect((await request('GET')).body).toEqual({ checks: [] })
   const first = await createCheck({ name: 'First' })
   const second = await createCheck({ name: 'Second' })
-  expect(await request('GET')).toEqual({ status: 200, body: { checks: [second, first] } })
+  expect(await request('GET')).toEqual({
+    status: 200,
+    body: {
+      checks: [
+        { ...second, lastRun: null },
+        { ...first, lastRun: null },
+      ],
+    },
+  })
 })
 
 describe('edit', () => {
@@ -263,7 +271,7 @@ test('delete removes only that check', async () => {
   const removed = await createCheck()
   expect(await request('DELETE', `/${removed.id}`)).toEqual({ status: 204, body: null })
   expect((await request('GET', `/${removed.id}`)).status).toBe(404)
-  expect((await request('GET')).body).toEqual({ checks: [kept] })
+  expect((await request('GET')).body).toEqual({ checks: [{ ...kept, lastRun: null }] })
 })
 
 describe('runs', () => {
@@ -313,6 +321,34 @@ describe('runs', () => {
           scheduledAt: minutesLater(0).toISOString(),
           status: 'pending',
         }),
+      ],
+    })
+  })
+
+  test("the list has each check's last finished run", async () => {
+    const passing = await createCheck({ name: 'Passing' })
+    const failing = await createCheck({ name: 'Failing' })
+    const unfinished = await createCheck({ name: 'Unfinished' })
+    await db.insert(schema.checkRun).values([
+      { checkId: passing.id, scheduledAt: minutesLater(1), status: 'passed' },
+      { checkId: passing.id, scheduledAt: minutesLater(0), status: 'failed' },
+      { checkId: passing.id, scheduledAt: minutesLater(2), status: 'running' },
+      { checkId: passing.id, scheduledAt: minutesLater(3), status: 'pending' },
+      { checkId: failing.id, scheduledAt: minutesLater(5), status: 'failed' },
+      { checkId: unfinished.id, scheduledAt: minutesLater(6), status: 'pending' },
+    ])
+
+    expect((await request('GET')).body).toEqual({
+      checks: [
+        { ...unfinished, lastRun: null },
+        {
+          ...failing,
+          lastRun: { status: 'failed', scheduledAt: minutesLater(5).toISOString() },
+        },
+        {
+          ...passing,
+          lastRun: { status: 'passed', scheduledAt: minutesLater(1).toISOString() },
+        },
       ],
     })
   })
