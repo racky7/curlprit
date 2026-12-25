@@ -185,7 +185,7 @@
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Type scale: 13 small/mono · 14 body · 16 section title · 18 dialog title · 24 page title · 30 display */
+/* Type scale: 13 small/mono · 14 body · 16 section title · 18 dialog title · 20 page title · 30 display */
 @theme {
   /* How wide a form's fields grow, inside cards that fill the page (max-w-form). */
   --container-form: 42rem;
@@ -197,6 +197,8 @@
   --text-base--line-height: 1.5;
   --text-lg: 1.125rem;
   --text-lg--line-height: 1.4;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.35;
   --text-2xl: 1.5rem;
   --text-2xl--line-height: 1.3;
   --text-3xl: 1.875rem;
@@ -216,7 +218,7 @@
     @apply bg-background text-foreground font-sans text-sm antialiased;
   }
   h1 {
-    @apply text-2xl font-semibold tracking-tight;
+    @apply text-xl font-semibold tracking-tight;
   }
   h2 {
     @apply text-base font-semibold tracking-[-0.01em];
