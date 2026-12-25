@@ -16,6 +16,7 @@ export async function listIncidents(db: Db, before?: string) {
       id: incident.id,
       checkName: check.name,
       startedAt: incident.startedAt,
+      recoveredAt: incident.recoveredAt,
       resolvedAt: incident.resolvedAt,
       resolvedReason: incident.resolvedReason,
     })

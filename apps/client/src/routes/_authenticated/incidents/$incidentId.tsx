@@ -36,7 +36,7 @@ function IncidentPage() {
   const { data: incident, dataUpdatedAt } = useSuspenseQuery(incidentQueryOptions(incidentId))
   // It can also disappear later, when a refetch finds its check was deleted.
   if (!incident) throw notFound()
-  const { check, checkId, startedAt, resolvedAt } = incident
+  const { check, checkId, startedAt, recoveredAt, resolvedAt } = incident
 
   return (
     <div className="wrap-anywhere">
@@ -65,7 +65,7 @@ function IncidentPage() {
         <Card className="gap-4 p-6">
           <h2>
             {resolvedAt ? 'Lasted' : 'Failing for'}{' '}
-            {formatElapsed(startedAt, resolvedAt ?? dataUpdatedAt)}
+            {formatElapsed(startedAt, recoveredAt ?? resolvedAt ?? dataUpdatedAt)}
           </h2>
           <Timeline incident={incident} />
         </Card>
@@ -86,13 +86,16 @@ function IncidentPage() {
 }
 
 function Timeline({ incident }: { incident: Incident }) {
-  const { startedAt, openedAt, resolvedAt, resolvedReason } = incident
+  const { startedAt, openedAt, recoveredAt, resolvedAt, resolvedReason } = incident
   const events = [
     { label: 'First failure', time: startedAt },
     { label: 'Incident opened', time: openedAt },
+    { label: 'First passing run', time: recoveredAt },
     {
       label:
-        resolvedReason === 'check_paused' ? 'Closed because the check was paused' : 'Recovered',
+        resolvedReason === 'check_paused'
+          ? 'Closed because the check was paused'
+          : 'Incident resolved',
       time: resolvedAt,
     },
   ]

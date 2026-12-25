@@ -29,6 +29,9 @@ export const incident = pgTable(
     startedAt: timestamp({ withTimezone: true }).notNull(),
     /** When enough runs had failed. */
     openedAt: timestamp({ withTimezone: true }).notNull(),
+    /** When the first of the passing runs that resolved it was due. Null if it never recovered. */
+    recoveredAt: timestamp({ withTimezone: true }),
+    /** When enough runs had passed, or its check was paused. */
     resolvedAt: timestamp({ withTimezone: true }),
     resolvedReason: incidentResolvedReason(),
   },
@@ -40,6 +43,10 @@ export const incident = pgTable(
     constraint(
       'incident_resolved_with_reason',
       sql`(${table.resolvedAt} is null) = (${table.resolvedReason} is null)`,
+    ),
+    constraint(
+      'incident_recovered_with_time',
+      sql`(${table.recoveredAt} is not null) = (${table.resolvedReason} is not distinct from 'recovered')`,
     ),
   ],
 )
