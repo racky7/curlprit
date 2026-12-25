@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query'
 
 import { ApiError, apiClient, getDataOrThrow } from '@/lib/api'
-import { queryClient } from '@/lib/query'
+import { POLL_INTERVAL_MS, queryClient } from '@/lib/query'
 import type { CreateCheckInput, UpdateCheckInput } from '@curlprit/db/checks'
 
 export const CHECKS_QUERY_KEY = ['checks'] as const
@@ -9,13 +9,18 @@ export const CHECKS_QUERY_KEY = ['checks'] as const
 const CHECKS_STALE_TIME_MS = 30_000
 
 /** A check as the API returns it: dates are ISO strings. */
-export type Check = Awaited<ReturnType<typeof fetchChecks>>[number]
+export type Check = NonNullable<Awaited<ReturnType<typeof fetchCheck>>>
 
+/** A check in the list, which also has its last finished run. */
+export type ListedCheck = Awaited<ReturnType<typeof fetchChecks>>[number]
+
+/** Every check, polled for new runs while in use. */
 export function checksQueryOptions() {
   return queryOptions({
     queryKey: CHECKS_QUERY_KEY,
     queryFn: fetchChecks,
     staleTime: CHECKS_STALE_TIME_MS,
+    refetchInterval: POLL_INTERVAL_MS,
   })
 }
 

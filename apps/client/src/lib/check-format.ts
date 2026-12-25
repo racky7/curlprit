@@ -29,6 +29,16 @@ export function formatElapsed(from: string, to: string | number): string {
   return `${seconds}s`
 }
 
+/** In its largest whole unit, rounded down: "45 seconds ago", "7 minutes ago" or "10 days ago". */
+export function formatTimeAgo(time: string, now: number): string {
+  // Never in the future, even if the user's clock is behind the server's.
+  const seconds = Math.max(0, Math.floor((now - Date.parse(time)) / 1_000))
+  const units = [{ name: 'day', seconds: 86_400 }, ...UNITS]
+  const unit = units.find((candidate) => seconds >= candidate.seconds) ?? UNITS[2]!
+  const count = Math.floor(seconds / unit.seconds)
+  return `${count} ${unit.name}${count === 1 ? '' : 's'} ago`
+}
+
 /** In the user's own time zone and format. Takes an ISO string, as the API returns. */
 export function formatTime(time: string): string {
   return new Date(time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'medium' })

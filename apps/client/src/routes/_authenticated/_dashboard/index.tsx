@@ -21,12 +21,13 @@ export const Route = createFileRoute('/_authenticated/_dashboard/')({
 })
 
 function DashboardPage() {
-  const { data: checks } = useSuspenseQuery(checksQueryOptions())
+  // The update time changes with every poll, which keeps "7 minutes ago" moving.
+  const { data: checks, dataUpdatedAt } = useSuspenseQuery(checksQueryOptions())
 
   return (
     <>
       <DashboardHeader />
-      {checks.length > 0 ? <ChecksTable checks={checks} /> : <NoChecks />}
+      {checks.length > 0 ? <ChecksTable checks={checks} now={dataUpdatedAt} /> : <NoChecks />}
     </>
   )
 }

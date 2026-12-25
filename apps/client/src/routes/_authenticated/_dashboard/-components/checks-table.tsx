@@ -24,8 +24,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { formatInterval } from '@/lib/check-format'
-import type { Check } from '@/queries/checks'
+import { formatInterval, formatTime, formatTimeAgo } from '@/lib/check-format'
+import type { ListedCheck } from '@/queries/checks'
 
 import CheckStatus from './check-status'
 
@@ -36,9 +36,10 @@ const features = tableFeatures({
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   sortFns: { basic: sortFn_basic, text: sortFn_text },
+  tableMeta: {} as { now: number },
 })
 
-const helper = createColumnHelper<typeof features, Check>()
+const helper = createColumnHelper<typeof features, ListedCheck>()
 
 const columns = helper.columns([
   helper.accessor('name', {
@@ -59,14 +60,37 @@ const columns = helper.columns([
     sortDescFirst: false,
     cell: ({ getValue }) => formatInterval(getValue()),
   }),
+  // ISO strings in UTC, so they sort by time as they are.
+  helper.accessor((check) => check.lastRun?.scheduledAt, {
+    id: 'lastRun',
+    header: 'Last run',
+    sortFn: 'basic',
+    sortDescFirst: true,
+    sortUndefined: 'last',
+    cell: ({ getValue, table }) => {
+      const time = getValue()
+      if (!time) return <span className="text-muted-foreground">No runs yet</span>
+      return (
+        <time dateTime={time} title={formatTime(time)}>
+          {formatTimeAgo(time, table.options.meta!.now)}
+        </time>
+      )
+    },
+  }),
 ])
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const
 const SORT_ICONS = { asc: ArrowUp, desc: ArrowDown }
 
-/** Every check, in the order given until a column is sorted. */
-export default function ChecksTable({ checks }: { checks: Check[] }) {
-  const table = useTable({ features, columns, data: checks, getRowId: (check) => check.id })
+/** Every check, in the order given until a column is sorted. Last runs are shown relative to `now`. */
+export default function ChecksTable({ checks, now }: { checks: ListedCheck[]; now: number }) {
+  const table = useTable({
+    features,
+    columns,
+    data: checks,
+    getRowId: (check) => check.id,
+    meta: { now },
+  })
   const nameColumn = table.getColumn('name')
   const filterValue = nameColumn?.getFilterValue()
   const search = typeof filterValue === 'string' ? filterValue : ''
@@ -89,7 +113,7 @@ export default function ChecksTable({ checks }: { checks: Check[] }) {
         />
       </div>
       <Card className="py-0">
-        <Table className="min-w-lg table-fixed">
+        <Table className="min-w-2xl table-fixed">
           <TableHeader>
             {table.getHeaderGroups().map((group) => (
               <TableRow key={group.id} className="hover:bg-transparent">
@@ -100,7 +124,7 @@ export default function ChecksTable({ checks }: { checks: Check[] }) {
                     <TableHead
                       key={header.id}
                       aria-sort={sorted ? ARIA_SORT[sorted] : undefined}
-                      className="not-first:w-32 sm:not-first:w-44"
+                      className="not-first:w-36 sm:not-first:w-44"
                     >
                       <Button
                         variant="ghost"
@@ -146,7 +170,7 @@ export default function ChecksTable({ checks }: { checks: Check[] }) {
   )
 }
 
-function NameCell({ check }: { check: Check }) {
+function NameCell({ check }: { check: ListedCheck }) {
   const { method, url } = check.config
 
   return (

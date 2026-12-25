@@ -1,10 +1,10 @@
-import { and, desc, eq, isNull } from 'drizzle-orm'
+import { and, desc, eq, isNull, notInArray } from 'drizzle-orm'
 import type * as z from 'zod'
 
 import { schema, type Db } from '@curlprit/db'
 import { createCheckSchema, type CreateCheck, type UpdateCheck } from '@curlprit/db/checks'
 
-const { check, incident } = schema
+const { check, checkRun, incident } = schema
 
 export type Check = typeof check.$inferSelect
 
@@ -13,8 +13,21 @@ export type UpdateCheckResult =
   | { status: 'invalid'; error: z.ZodError }
   | { status: 'not-found' }
 
-export function listChecks(db: Db): Promise<Check[]> {
-  return db.select().from(check).orderBy(desc(check.createdAt), desc(check.id))
+/** Every check, newest first, with its last finished run: null if there is none yet. */
+export async function listChecks(db: Db) {
+  const checks = await db.query.check.findMany({
+    orderBy: [desc(check.createdAt), desc(check.id)],
+    with: {
+      // Only the newest finished run of each check.
+      runs: {
+        columns: { status: true, scheduledAt: true },
+        where: notInArray(checkRun.status, ['pending', 'running']),
+        orderBy: desc(checkRun.scheduledAt),
+        limit: 1,
+      },
+    },
+  })
+  return checks.map(({ runs, ...fields }) => ({ ...fields, lastRun: runs[0] ?? null }))
 }
 
 export async function getCheck(db: Db, id: string): Promise<Check | undefined> {

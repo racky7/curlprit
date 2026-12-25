@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm'
+import { relations, sql } from 'drizzle-orm'
 import {
   index,
   integer,
@@ -58,3 +58,9 @@ export const checkRun = pgTable(
       .where(sql`${table.status} in ('pending', 'running')`),
   ],
 )
+
+/** Lets `db.query` load a check together with its runs. These add nothing to the database. */
+export const checkRelations = relations(check, ({ many }) => ({ runs: many(checkRun) }))
+export const checkRunRelations = relations(checkRun, ({ one }) => ({
+  check: one(check, { fields: [checkRun.checkId], references: [check.id] }),
+}))
