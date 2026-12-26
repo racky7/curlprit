@@ -6,7 +6,8 @@
   "scripts": {
     "check": "vp check",
     "dev": "NODE_ENV=development bun --env-file=../../.env --watch src/index.ts",
-    "start": "bun --env-file=../../.env src/index.ts"
+    "start": "bun --env-file=../../.env src/index.ts",
+    "slack:test": "bun --env-file=../../.env scripts/test-slack.ts"
   },
   "dependencies": {
     "@curlprit/db": "workspace:*",
