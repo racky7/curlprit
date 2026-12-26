@@ -52,6 +52,8 @@ export function PasswordField({
           className="text-muted-foreground absolute top-1.5 right-1.5"
           disabled={disabled}
           aria-label={visible ? 'Hide password' : 'Show password'}
+          // Keep focus in the input, so Enter submits the form instead of toggling again.
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => setVisible((current) => !current)}
         >
           {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
