@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm'
 import { boolean, index, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
-/** The Owner manages accounts. Otherwise both roles can do the same, each with their own checks. */
+/** Both can do the same, each with their own checks: nothing depends on the role yet. */
 export const userRole = pgEnum('user_role', ['owner', 'member'])
 
 export const user = pgTable(

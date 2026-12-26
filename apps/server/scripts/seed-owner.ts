@@ -1,7 +1,6 @@
 /**
  * Creates the Owner's account from OWNER_EMAIL and OWNER_PASSWORD, or updates its password. If another
- * account was the Owner, it becomes a member. Sign-up is disabled in the API, so this is the only way to
- * make the account.
+ * account was the Owner, it becomes a member. Optional: anyone can also sign up on the page.
  */
 import { and, eq, ne } from 'drizzle-orm'
 

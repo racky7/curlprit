@@ -45,7 +45,7 @@ function DashboardHeader() {
   return (
     <PageHeader
       title="Dashboard"
-      description="Every request Curlprit monitors."
+      description="Every request Curlprit monitors for you."
       actions={
         <Button render={<Link to="/checks/new" />} nativeButton={false}>
           <Plus aria-hidden />

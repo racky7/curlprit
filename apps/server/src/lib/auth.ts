@@ -19,8 +19,8 @@ export const auth = betterAuth({
       verification: schema.verification,
     },
   }),
-  // v1 has one Owner account, created by scripts/seed-owner.ts. Nobody can sign up (FR-11.1).
-  emailAndPassword: { enabled: true, disableSignUp: true, minPasswordLength: 12 },
+  // Anyone can sign up. Emails aren't verified, as Curlprit can't send any yet.
+  emailAndPassword: { enabled: true, minPasswordLength: 12 },
 })
 
 export type Session = typeof auth.$Infer.Session
