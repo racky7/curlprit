@@ -32,6 +32,8 @@ export const notification = pgTable(
     /** Where it was posted, and Slack's id for it there: replies need both. */
     slackChannelId: text(),
     slackTs: text(),
+    /** The workspace it's in. Null for messages sent before this was saved. */
+    slackTeamId: text(),
   },
   (table) => [
     // Repeated failures can't alert twice.
