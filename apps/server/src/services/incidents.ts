@@ -1,8 +1,8 @@
-import { desc, eq, isNull, sql } from 'drizzle-orm'
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
-const { check, incident } = schema
+const { check, incident, notification } = schema
 
 const PAGE_SIZE = 50
 
@@ -40,7 +40,22 @@ export async function getIncident(db: Db, id: string) {
     .innerJoin(check, eq(check.id, incident.checkId))
     .where(eq(incident.id, id))
   if (!found) return
+  const notifications = await db
+    .select({
+      type: notification.type,
+      status: notification.status,
+      createdAt: notification.createdAt,
+      sentAt: notification.sentAt,
+      error: notification.error,
+    })
+    .from(notification)
+    .where(eq(notification.incidentId, id))
+    .orderBy(asc(notification.createdAt))
   const { name, config } = found
   // Not the whole config: its headers can hold credentials, and nothing here needs them.
-  return { ...found.incident, check: { name, method: config.method, url: config.url } }
+  return {
+    ...found.incident,
+    check: { name, method: config.method, url: config.url },
+    notifications,
+  }
 }

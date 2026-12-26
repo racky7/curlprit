@@ -126,9 +126,49 @@ test('returns one incident with its check, without the request headers', async (
         resolvedAt: minute(6).toISOString(),
         resolvedReason: 'recovered',
         check: { name: 'Health check', method: 'GET', url: 'https://api.example.com/health' },
+        notifications: [],
       },
     },
   })
+})
+
+test('returns the notifications of an incident, oldest first', async () => {
+  const incidentId = await insertIncident(await insertCheck('Health check'), 5)
+  await db.insert(schema.notification).values([
+    {
+      incidentId,
+      type: 'recovered',
+      status: 'failed',
+      createdAt: minute(6),
+      error: 'not_in_channel',
+    },
+    {
+      incidentId,
+      type: 'opened',
+      status: 'sent',
+      createdAt: minute(5),
+      sentAt: minute(5.5),
+      slackChannelId: 'C1',
+      slackTs: '1.2',
+    },
+  ])
+  const { body } = await request(`/${incidentId}`)
+  expect(body.incident.notifications).toEqual([
+    {
+      type: 'opened',
+      status: 'sent',
+      createdAt: minute(5).toISOString(),
+      sentAt: minute(5.5).toISOString(),
+      error: null,
+    },
+    {
+      type: 'recovered',
+      status: 'failed',
+      createdAt: minute(6).toISOString(),
+      sentAt: null,
+      error: 'not_in_channel',
+    },
+  ])
 })
 
 test('answers 404 for a missing incident, and 400 for a bad id', async () => {
