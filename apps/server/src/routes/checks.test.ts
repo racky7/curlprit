@@ -3,7 +3,7 @@ import { Hono } from 'hono'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
-import { testDatabaseUrl } from '@curlprit/db/test-database'
+import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import type { Session } from '../lib/auth'
 import { handleError } from '../lib/handle-error'
@@ -37,8 +37,8 @@ function createApp(session: Session | null) {
     .onError(handleError)
 }
 
-// The routes only look at whether there is a session.
-const ownerApp = createApp({ user: { id: 'owner' } } as Session)
+// The routes only look at the user's id.
+const ownerApp = createApp({ user: { id: 'test-user' } } as Session)
 const visitorApp = createApp(null)
 
 async function request(method: string, path = '', body?: unknown, app = ownerApp) {
@@ -58,6 +58,7 @@ async function createCheck(overrides: object = {}) {
 }
 
 beforeEach(async () => {
+  await insertTestUser(db)
   await db.delete(schema.check)
 })
 afterAll(close)

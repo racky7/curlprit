@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 
+import { schema, type Db } from '.'
+
 const ROOT_ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url))
 const DEFAULT_URL = 'postgres://localhost:5432/curlprit_test'
 
@@ -21,6 +23,15 @@ export function testDatabaseUrl(): string {
 
 export function databaseName(url: string): string {
   return new URL(url).pathname.slice(1)
+}
+
+/** A user to own a test's checks. It stays in the database, so it may exist already. */
+export async function insertTestUser(db: Pick<Db, 'insert'>, id = 'test-user'): Promise<string> {
+  await db
+    .insert(schema.user)
+    .values({ id, name: id, email: `${id}@example.com` })
+    .onConflictDoNothing()
+  return id
 }
 
 function readRootEnv(): NodeJS.Dict<string> {

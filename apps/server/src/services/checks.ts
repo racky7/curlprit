@@ -35,8 +35,11 @@ export async function getCheck(db: Db, id: string): Promise<Check | undefined> {
   return found
 }
 
-export async function createCheck(db: Db, input: CreateCheck): Promise<Check> {
-  const [created] = await db.insert(check).values(input).returning()
+export async function createCheck(db: Db, userId: string, input: CreateCheck): Promise<Check> {
+  const [created] = await db
+    .insert(check)
+    .values({ ...input, userId })
+    .returning()
   if (!created) throw new Error('Insert returned no check')
   return created
 }

@@ -1,19 +1,32 @@
-// Better Auth tables (email and password only; v1 has a single Owner account).
+// Better Auth tables (email and password only), plus our own `role`.
 // Keep in step with Better Auth's schema when upgrading it.
-import { boolean, index, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, pgEnum, pgTable, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
-export const user = pgTable('user', {
-  id: text().primaryKey(),
-  name: text().notNull(),
-  email: text().notNull().unique(),
-  emailVerified: boolean().default(false).notNull(),
-  image: text(),
-  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
-  updatedAt: timestamp({ withTimezone: true })
-    .defaultNow()
-    .$onUpdate(() => new Date())
-    .notNull(),
-})
+/** The Owner manages accounts. Otherwise both roles can do the same, each with their own checks. */
+export const userRole = pgEnum('user_role', ['owner', 'member'])
+
+export const user = pgTable(
+  'user',
+  {
+    id: text().primaryKey(),
+    name: text().notNull(),
+    email: text().notNull().unique(),
+    emailVerified: boolean().default(false).notNull(),
+    image: text(),
+    role: userRole().default('member').notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('user_single_owner')
+      .on(table.role)
+      .where(sql`${table.role} = 'owner'`),
+  ],
+)
 
 export const session = pgTable(
   'session',

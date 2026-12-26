@@ -3,7 +3,7 @@ import { PgBoss } from 'pg-boss'
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createDb, schema, type Db } from '@curlprit/db'
-import { testDatabaseUrl } from '@curlprit/db/test-database'
+import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
 import { closeStuckRuns, scheduleDueChecks, startScheduler } from './scheduler'
@@ -20,7 +20,10 @@ const boss = new PgBoss({
 const NOW = new Date('2026-01-01T10:00:00Z')
 const secondsFromNow = (seconds: number) => new Date(NOW.getTime() + seconds * 1000)
 
+let userId: string
+
 beforeAll(async () => {
+  userId = await insertTestUser(db)
   await boss.start()
   await setUpQueues(boss)
 })
@@ -38,6 +41,7 @@ type NewCheck = typeof check.$inferInsert
 
 function newCheck(overrides: Partial<NewCheck> = {}): NewCheck {
   return {
+    userId,
     name: 'Health check',
     config: { method: 'GET', url: 'https://api.example.com/health', headers: [], body: null },
     intervalSeconds: 30,
