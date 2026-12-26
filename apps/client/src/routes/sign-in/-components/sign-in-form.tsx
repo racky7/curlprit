@@ -59,17 +59,13 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
                   type="email"
                   placeholder="you@example.com"
                   autoComplete="email"
-                  disabled={isSubmitting}
+                  autoFocus
                 />
               )}
             </form.AppField>
             <form.AppField name="password">
               {(field) => (
-                <field.PasswordField
-                  label="Password"
-                  placeholder="Enter your password"
-                  disabled={isSubmitting}
-                />
+                <field.PasswordField label="Password" placeholder="Enter your password" />
               )}
             </form.AppField>
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
@@ -87,7 +83,12 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
               }}
             </form.Subscribe>
             {/* bg-clip-border: fill the transparent border so the button lines up with the inputs. */}
-            <Button type="submit" disabled={isSubmitting} className="bg-clip-border">
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              focusableWhenDisabled
+              className="bg-clip-border"
+            >
               {isSubmitting ? 'Signing in…' : 'Sign in'}
             </Button>
           </FieldGroup>

@@ -79,44 +79,44 @@ function PersonalInfoForm() {
     >
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => (
-          <fieldset disabled={isSubmitting} className="min-w-0">
-            <Card className="gap-0 divide-y py-0 *:p-6">
-              <section className="flex flex-col gap-6 *:max-w-form">
-                <div>
-                  <h2>Personal information</h2>
-                  <p className="text-muted-foreground">Your name and sign-in email.</p>
-                </div>
-                <form.AppField name="name">
-                  {(field) => <field.TextField label="Name" autoComplete="name" maxLength={100} />}
-                </form.AppField>
-                <Field data-disabled>
-                  <FieldLabel htmlFor="email">Email</FieldLabel>
-                  <Input id="email" type="email" value={user.email} disabled readOnly />
-                  <FieldDescription>Used to sign in. It can't be changed.</FieldDescription>
-                </Field>
-              </section>
-
-              <div className="flex flex-col gap-5">
-                <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
-                  {(submitError) => {
-                    const message = submitErrorMessage(submitError)
-                    return message ? (
-                      <p
-                        role="alert"
-                        className="bg-bad-bg text-bad flex items-start gap-2 rounded-md px-3 py-2"
-                      >
-                        <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                        {message}
-                      </p>
-                    ) : null
-                  }}
-                </form.Subscribe>
-                <div className="flex justify-end">
-                  <Button type="submit">{isSubmitting ? 'Saving…' : 'Save changes'}</Button>
-                </div>
+          <Card className="gap-0 divide-y py-0 *:p-6">
+            <section className="flex flex-col gap-6 *:max-w-form">
+              <div>
+                <h2>Personal information</h2>
+                <p className="text-muted-foreground">Your name and sign-in email.</p>
               </div>
-            </Card>
-          </fieldset>
+              <form.AppField name="name">
+                {(field) => <field.TextField label="Name" autoComplete="name" maxLength={100} />}
+              </form.AppField>
+              <Field data-disabled>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <Input id="email" type="email" value={user.email} disabled readOnly />
+                <FieldDescription>Used to sign in. It can't be changed.</FieldDescription>
+              </Field>
+            </section>
+
+            <div className="flex flex-col gap-5">
+              <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
+                {(submitError) => {
+                  const message = submitErrorMessage(submitError)
+                  return message ? (
+                    <p
+                      role="alert"
+                      className="bg-bad-bg text-bad flex items-start gap-2 rounded-md px-3 py-2"
+                    >
+                      <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      {message}
+                    </p>
+                  ) : null
+                }}
+              </form.Subscribe>
+              <div className="flex justify-end">
+                <Button type="submit" disabled={isSubmitting} focusableWhenDisabled>
+                  {isSubmitting ? 'Saving…' : 'Save changes'}
+                </Button>
+              </div>
+            </div>
+          </Card>
         )}
       </form.Subscribe>
     </form>

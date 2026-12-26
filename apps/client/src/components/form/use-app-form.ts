@@ -15,6 +15,10 @@ export const formValidationLogic = revalidateLogic({
   modeAfterSubmission: 'change',
 })
 
+/**
+ * While a form is submitting, disable only its button, with `focusableWhenDisabled`. A field that gets
+ * disabled loses focus for good, and Enter only submits from inside a field.
+ */
 export const { useAppForm, withForm } = createFormHook({
   fieldContext,
   formContext,
