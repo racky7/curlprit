@@ -20,12 +20,15 @@ export function incidentsQueryOptions() {
   })
 }
 
-/** One incident with its check, polled until it is resolved. */
+/** One incident with its check, polled until it is resolved and Slack has been told. */
 export function incidentQueryOptions(id: string) {
   return queryOptions({
     queryKey: [...INCIDENTS_QUERY_KEY, id],
     queryFn: () => fetchIncident(id),
-    refetchInterval: ({ state }) => (state.data?.resolvedAt === null ? POLL_INTERVAL_MS : false),
+    refetchInterval: ({ state: { data } }) => {
+      const isWaiting = data?.notifications.some(({ status }) => status === 'pending')
+      return data?.resolvedAt === null || isWaiting ? POLL_INTERVAL_MS : false
+    },
   })
 }
 

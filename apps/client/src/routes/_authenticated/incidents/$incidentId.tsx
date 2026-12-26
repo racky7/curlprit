@@ -86,7 +86,7 @@ function IncidentPage() {
 }
 
 function Timeline({ incident }: { incident: Incident }) {
-  const { startedAt, openedAt, recoveredAt, resolvedAt, resolvedReason } = incident
+  const { startedAt, openedAt, recoveredAt, resolvedAt, resolvedReason, notifications } = incident
   const events = [
     { label: 'First failure', time: startedAt },
     { label: 'Incident opened', time: openedAt },
@@ -98,21 +98,30 @@ function Timeline({ incident }: { incident: Incident }) {
           : 'Incident resolved',
       time: resolvedAt,
     },
+    ...notifications
+      .filter(({ status }) => status !== 'pending')
+      .map(({ type, createdAt, sentAt, error }) => {
+        const name = type === 'opened' ? 'Slack alert' : 'Slack recovery message'
+        return {
+          label: error ? `${name} failed: ${error}` : `${name} sent`,
+          time: sentAt ?? createdAt,
+        }
+      }),
   ]
+    .flatMap(({ label, time }) => (time ? [{ label, time }] : []))
+    // A message can be sent late, after the check has already recovered.
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
 
   return (
     <ol className="flex flex-col gap-2">
-      {events.map(
-        ({ label, time }) =>
-          time && (
-            <li key={label} className="flex flex-wrap justify-between gap-x-4">
-              {label}
-              <time dateTime={time} className="text-muted-foreground tabular-nums">
-                {formatTime(time)}
-              </time>
-            </li>
-          ),
-      )}
+      {events.map(({ label, time }) => (
+        <li key={label} className="flex flex-wrap justify-between gap-x-4">
+          {label}
+          <time dateTime={time} className="text-muted-foreground tabular-nums">
+            {formatTime(time)}
+          </time>
+        </li>
+      ))}
     </ol>
   )
 }
