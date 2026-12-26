@@ -12,7 +12,9 @@ type PasswordFieldProps = {
   label: React.ReactNode
   placeholder?: string
   disabled?: boolean
-  autoComplete?: 'current-password' | 'new-password'
+  autoComplete?: 'current-password' | 'new-password' | 'off'
+  /** What the show and hide button calls the value. */
+  valueName?: string
   id?: string
 }
 
@@ -21,6 +23,7 @@ export function PasswordField({
   placeholder,
   disabled,
   autoComplete = 'current-password',
+  valueName = 'password',
   id,
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false)
@@ -51,7 +54,7 @@ export function PasswordField({
           size="icon-xs"
           className="text-muted-foreground absolute top-1.5 right-1.5"
           disabled={disabled}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={`${visible ? 'Hide' : 'Show'} ${valueName}`}
           onClick={() => setVisible((current) => !current)}
         >
           {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
