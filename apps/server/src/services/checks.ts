@@ -13,9 +13,10 @@ export type UpdateCheckResult =
   | { status: 'invalid'; error: z.ZodError }
   | { status: 'not-found' }
 
-/** Every check, newest first, with its last finished run: null if there is none yet. */
-export async function listChecks(db: Db) {
+/** A user's checks, newest first, with their last finished run: null if there is none yet. */
+export async function listChecks(db: Db, userId: string) {
   const checks = await db.query.check.findMany({
+    where: eq(check.userId, userId),
     orderBy: [desc(check.createdAt), desc(check.id)],
     with: {
       // Only the newest finished run of each check.
@@ -30,21 +31,30 @@ export async function listChecks(db: Db) {
   return checks.map(({ runs, ...fields }) => ({ ...fields, lastRun: runs[0] ?? null }))
 }
 
-export async function getCheck(db: Db, id: string): Promise<Check | undefined> {
-  const [found] = await db.select().from(check).where(eq(check.id, id))
+/** Undefined if there is no such check, or it is someone else's. */
+export async function getCheck(db: Db, userId: string, id: string): Promise<Check | undefined> {
+  const [found] = await db.select().from(check).where(isOwnCheck(userId, id))
   return found
 }
 
-export async function createCheck(db: Db, input: CreateCheck): Promise<Check> {
-  const [created] = await db.insert(check).values(input).returning()
+export async function createCheck(db: Db, userId: string, input: CreateCheck): Promise<Check> {
+  const [created] = await db
+    .insert(check)
+    .values({ ...input, userId })
+    .returning()
   if (!created) throw new Error('Insert returned no check')
   return created
 }
 
 /** Validates the edited check as a whole. The row lock stops two edits that are only valid apart. */
-export function updateCheck(db: Db, id: string, edit: UpdateCheck): Promise<UpdateCheckResult> {
+export function updateCheck(
+  db: Db,
+  userId: string,
+  id: string,
+  edit: UpdateCheck,
+): Promise<UpdateCheckResult> {
   return db.transaction(async (tx) => {
-    const [current] = await tx.select().from(check).where(eq(check.id, id)).for('update')
+    const [current] = await tx.select().from(check).where(isOwnCheck(userId, id)).for('update')
     if (!current) return { status: 'not-found' }
 
     const result = createCheckSchema.safeParse({ ...current, ...edit })
@@ -76,8 +86,12 @@ export function updateCheck(db: Db, id: string, edit: UpdateCheck): Promise<Upda
   })
 }
 
-/** Returns false if there was no such check. */
-export async function deleteCheck(db: Db, id: string): Promise<boolean> {
-  const deleted = await db.delete(check).where(eq(check.id, id)).returning({ id: check.id })
+/** Returns false if there was no such check, or it is someone else's. */
+export async function deleteCheck(db: Db, userId: string, id: string): Promise<boolean> {
+  const deleted = await db.delete(check).where(isOwnCheck(userId, id)).returning({ id: check.id })
   return deleted.length > 0
+}
+
+function isOwnCheck(userId: string, id: string) {
+  return and(eq(check.id, id), eq(check.userId, userId))
 }

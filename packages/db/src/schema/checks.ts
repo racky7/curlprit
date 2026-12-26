@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import { CHECK_LIMITS, CHECK_TYPES, type Assertion, type CheckConfig } from '../checks'
+import { user } from './auth'
 
 const { nameLength, intervalSeconds, timeoutMs } = CHECK_LIMITS
 
@@ -24,6 +25,10 @@ export const check = pgTable(
   'check',
   {
     id: uuid().primaryKey().defaultRandom(),
+    /** Whose check it is. Its runs and incidents belong to the same user. */
+    userId: text()
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
     name: text().notNull(),
     type: checkType().default('http').notNull(),
     /** Settings for this `type`; for `http` that is the method, URL, headers and body. */
@@ -41,6 +46,7 @@ export const check = pgTable(
       .notNull(),
   },
   (table) => [
+    index('check_user_id_idx').on(table.userId),
     index('check_next_run_at_idx')
       .on(table.nextRunAt)
       .where(sql`${table.isActive}`),

@@ -1,4 +1,4 @@
-import { desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
@@ -6,8 +6,11 @@ const { check, incident } = schema
 
 const PAGE_SIZE = 50
 
-/** A page of incidents: open ones first, then newest first. `before` is an earlier page's last id. */
-export async function listIncidents(db: Db, before?: string) {
+/**
+ * A page of a user's incidents: open ones first, then newest first. `before` is an earlier page's last
+ * id.
+ */
+export async function listIncidents(db: Db, userId: string, before?: string) {
   const isOpen = isNull(incident.resolvedAt)
   // The id settles the order of incidents that opened at the same moment, as in a shared outage.
   const position = sql`${isOpen}, ${incident.openedAt}, ${incident.id}`
@@ -23,9 +26,12 @@ export async function listIncidents(db: Db, before?: string) {
     .from(incident)
     .innerJoin(check, eq(check.id, incident.checkId))
     .where(
-      before
-        ? sql`(${position}) < (select ${position} from ${incident} where ${incident.id} = ${before})`
-        : undefined,
+      and(
+        eq(check.userId, userId),
+        before
+          ? sql`(${position}) < (select ${position} from ${incident} where ${incident.id} = ${before})`
+          : undefined,
+      ),
     )
     .orderBy(desc(isOpen), desc(incident.openedAt), desc(incident.id))
     // One extra tells whether there are more.
@@ -33,12 +39,13 @@ export async function listIncidents(db: Db, before?: string) {
   return { incidents: incidents.slice(0, PAGE_SIZE), hasMore: incidents.length > PAGE_SIZE }
 }
 
-export async function getIncident(db: Db, id: string) {
+/** Undefined if there is no such incident, or it is someone else's. */
+export async function getIncident(db: Db, userId: string, id: string) {
   const [found] = await db
     .select({ incident, name: check.name, config: check.config })
     .from(incident)
     .innerJoin(check, eq(check.id, incident.checkId))
-    .where(eq(incident.id, id))
+    .where(and(eq(incident.id, id), eq(check.userId, userId)))
   if (!found) return
   const { name, config } = found
   // Not the whole config: its headers can hold credentials, and nothing here needs them.

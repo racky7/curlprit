@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import { afterAll, beforeEach, expect, test } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
-import { testDatabaseUrl } from '@curlprit/db/test-database'
+import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import type { Session } from '../lib/auth'
 import { handleError } from '../lib/handle-error'
@@ -15,7 +15,10 @@ const MISSING_ID = '3f0e8a52-6d0b-4f0e-9d55-0b7a4f1f2c11'
 const START = new Date('2026-01-01T10:00:00Z')
 const minute = (minutes: number) => new Date(START.getTime() + minutes * 60_000)
 
-async function request(path = '', session: Session | null = { user: {} } as Session) {
+async function request(
+  path = '',
+  session: Session | null = { user: { id: 'test-user' } } as Session,
+) {
   const app = new Hono<AppEnv>()
     .use(async (c, next) => {
       c.set('session', session)
@@ -32,6 +35,7 @@ async function insertCheck(name: string) {
   const [created] = await db
     .insert(schema.check)
     .values({
+      userId: await insertTestUser(db),
       name,
       config: { method: 'GET', url: 'https://api.example.com/health', headers, body: null },
       intervalSeconds: 60,

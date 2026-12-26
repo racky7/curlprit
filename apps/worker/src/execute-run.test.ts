@@ -15,7 +15,7 @@ import {
 
 import { createDb, schema, type Db } from '@curlprit/db'
 import type { Assertion } from '@curlprit/db/checks'
-import { testDatabaseUrl } from '@curlprit/db/test-database'
+import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { executeRun } from './execute-run'
 
@@ -57,6 +57,7 @@ async function insertCheck(overrides: Partial<typeof check.$inferInsert> = {}) {
   const [created] = await db
     .insert(check)
     .values({
+      userId: await insertTestUser(db),
       name: 'Health check',
       config: { method: 'GET', url, headers: [], body: null },
       intervalSeconds: 60,

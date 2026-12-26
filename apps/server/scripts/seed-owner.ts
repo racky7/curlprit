@@ -1,9 +1,14 @@
 /**
- * Creates the single Owner account from OWNER_EMAIL and OWNER_PASSWORD, or updates its password.
- * Sign-up is disabled in the API, so this is the only way to make the account.
+ * Creates the Owner's account from OWNER_EMAIL and OWNER_PASSWORD, or updates its password. If another
+ * account was the Owner, it becomes a member. Sign-up is disabled in the API, so this is the only way to
+ * make the account.
  */
+import { and, eq, ne } from 'drizzle-orm'
+
+import { schema } from '@curlprit/db'
+
 import { auth } from '../src/lib/auth'
-import { closeDatabase } from '../src/lib/db'
+import { closeDatabase, db } from '../src/lib/db'
 import { logger } from '../src/lib/logger'
 
 const email = process.env.OWNER_EMAIL?.trim().toLowerCase()
@@ -13,6 +18,7 @@ if (password.length < 12) throw new Error('OWNER_PASSWORD must be at least 12 ch
 
 const ctx = await auth.$context
 const hash = await ctx.password.hash(password)
+const { user } = schema
 const existing = await ctx.internalAdapter.findUserByEmail(email, { includeAccounts: true })
 
 if (existing) {
@@ -29,14 +35,27 @@ if (existing) {
   }
   logger.info({ email }, 'owner password updated')
 } else {
-  const user = await ctx.internalAdapter.createUser({ email, name: 'Owner', emailVerified: true })
+  const created = await ctx.internalAdapter.createUser({
+    email,
+    name: 'Owner',
+    emailVerified: true,
+  })
   await ctx.internalAdapter.linkAccount({
-    userId: user.id,
+    userId: created.id,
     providerId: 'credential',
-    accountId: user.id,
+    accountId: created.id,
     password: hash,
   })
   logger.info({ email }, 'owner created')
 }
+
+await db.transaction(async (tx) => {
+  // First, as there can be only one Owner at any moment.
+  await tx
+    .update(user)
+    .set({ role: 'member' })
+    .where(and(eq(user.role, 'owner'), ne(user.email, email)))
+  await tx.update(user).set({ role: 'owner' }).where(eq(user.email, email))
+})
 
 await closeDatabase()

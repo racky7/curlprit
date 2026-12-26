@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
-import { testDatabaseUrl } from '@curlprit/db/test-database'
+import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { evaluateCheck } from './evaluate-check'
 
@@ -21,6 +21,7 @@ beforeEach(async () => {
   const [created] = await db
     .insert(check)
     .values({
+      userId: await insertTestUser(db),
       name: 'Health check',
       config: { method: 'GET', url: 'https://api.example.com/health', headers: [], body: null },
       intervalSeconds: 3600,

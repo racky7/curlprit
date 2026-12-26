@@ -1,8 +1,8 @@
-import { and, desc, eq, gte, lt } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gte, lt } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
-const { checkRun } = schema
+const { check, checkRun } = schema
 
 const PAGE_SIZE = 50
 
@@ -13,6 +13,7 @@ const PAGE_SIZE = 50
  */
 export async function listRuns(
   db: Db,
+  userId: string,
   checkId: string,
   { from, before }: { from?: Date; before?: Date } = {},
 ) {
@@ -26,8 +27,10 @@ export async function listRuns(
       responseStatus: checkRun.responseStatus,
     })
     .from(checkRun)
+    .innerJoin(check, eq(check.id, checkRun.checkId))
     .where(
       and(
+        eq(check.userId, userId),
         eq(checkRun.checkId, checkId),
         from && gte(checkRun.scheduledAt, from),
         before && lt(checkRun.scheduledAt, before),
@@ -39,10 +42,11 @@ export async function listRuns(
   return { runs: runs.slice(0, PAGE_SIZE), hasMore: runs.length > PAGE_SIZE }
 }
 
-export async function getRun(db: Db, checkId: string, runId: string) {
+export async function getRun(db: Db, userId: string, checkId: string, runId: string) {
   const [run] = await db
-    .select()
+    .select(getTableColumns(checkRun))
     .from(checkRun)
-    .where(and(eq(checkRun.id, runId), eq(checkRun.checkId, checkId)))
+    .innerJoin(check, eq(check.id, checkRun.checkId))
+    .where(and(eq(check.userId, userId), eq(checkRun.checkId, checkId), eq(checkRun.id, runId)))
   return run
 }
