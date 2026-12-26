@@ -18,6 +18,7 @@ import type { Assertion } from '@curlprit/db/checks'
 import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { executeRun } from './execute-run'
+import type { JobQueue } from './queues'
 
 const { check, checkRun, incident } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
@@ -165,13 +166,14 @@ describe('the saved result', () => {
 })
 
 describe('incidents', () => {
-  test('open and resolve as runs finish', async () => {
+  test('open and resolve as runs finish, queueing a notification each time', async () => {
     const { id: checkId } = await insertCheck()
+    const notifyQueue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
     // Due after any incident resolved in this test, so every run counts.
     const minutesFromNow = (Date.now() - DUE_AT.getTime()) / 60_000
     const runNext = async (minute: number, status: number) => {
       handler = (_, response) => response.writeHead(status).end()
-      await executeRun(db, await insertRun(checkId, minutesFromNow + minute), logger)
+      await executeRun(db, await insertRun(checkId, minutesFromNow + minute), logger, notifyQueue)
     }
 
     await runNext(1, 500)
@@ -187,6 +189,7 @@ describe('incidents', () => {
       'incident opened',
       'incident resolved',
     ])
+    expect(notifyQueue.insert).toHaveBeenCalledTimes(2)
   })
 
   test('a failed evaluation keeps the result', async () => {

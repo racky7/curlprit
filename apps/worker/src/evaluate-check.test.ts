@@ -1,12 +1,13 @@
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterAll, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
 import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { evaluateCheck } from './evaluate-check'
+import { QUEUES, type JobQueue } from './queues'
 
-const { check, checkRun, incident } = schema
+const { check, checkRun, incident, notification } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 
 const START = new Date('2026-01-01T10:00:00Z')
@@ -179,5 +180,45 @@ describe('confirmation runs', () => {
     await db.update(check).set({ nextRunAt: NEXT_HOUR })
     await finishRuns(runs.length, last)
     expect((await readCheck()).nextRunAt).toEqual(NEXT_HOUR)
+  })
+})
+
+describe('notifications', () => {
+  const notifyQueue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
+  beforeEach(() => vi.clearAllMocks())
+
+  /** Saves the runs, evaluating the check with a queue after the last one. */
+  async function evaluateAfter(from: number, ...statuses: Status[]) {
+    await saveRuns(from, ...statuses)
+    return evaluateCheck(db, checkId, minute(from + statuses.length - 0.5), notifyQueue)
+  }
+
+  test('are saved and queued once when an incident opens, and once when it recovers', async () => {
+    await evaluateAfter(0, 'failed', 'failed')
+    await evaluateAfter(2, 'failed')
+    await evaluateAfter(3, 'passed', 'passed')
+    await evaluateAfter(5, 'passed')
+
+    const saved = await db.select().from(notification).orderBy(notification.createdAt)
+    expect(saved).toMatchObject([
+      { type: 'opened', status: 'pending' },
+      { type: 'recovered', status: 'pending' },
+    ])
+    expect(notifyQueue.insert.mock.calls.map(([queue, jobs]) => [queue, jobs])).toEqual(
+      saved.map(({ id }) => [QUEUES.notify, [{ data: { notificationId: id } }]]),
+    )
+  })
+
+  test('that cannot be queued leave the incident unopened, for the next run to try again', async () => {
+    notifyQueue.insert.mockRejectedValueOnce(new Error('Queue is down'))
+    await expect(evaluateAfter(0, 'failed', 'failed')).rejects.toThrow('Queue is down')
+    expect(await readIncidents()).toEqual([])
+    expect(await evaluateAfter(2, 'failed')).toMatchObject({ type: 'opened' })
+  })
+
+  test('are not saved without a queue', async () => {
+    await finishRuns(0, 'failed', 'failed', 'passed', 'passed')
+    expect(await readIncidents()).toHaveLength(1)
+    expect(await db.$count(notification)).toBe(0)
   })
 })

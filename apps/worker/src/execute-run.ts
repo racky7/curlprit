@@ -8,17 +8,22 @@ import type { Logger } from '@curlprit/log'
 
 import { evaluateResponse } from './assertions'
 import { evaluateCheck } from './evaluate-check'
+import type { JobQueue } from './queues'
 import { sendRequest, type RequestResult } from './send-request'
 
 const { check, checkRun } = schema
 
 const MAX_STORED_BODY_BYTES = 16 * 1024
 
-/** Throws only if the database can't be updated. Any other problem of ours is saved as `error`. */
+/**
+ * Throws only if the database can't be updated. Any other problem of ours is saved as `error`.
+ * Without a `notifyQueue`, incident changes send no notifications.
+ */
 export async function executeRun(
   db: Db,
   runId: string,
   logger: Pick<Logger, 'info' | 'error'>,
+  notifyQueue: JobQueue | null = null,
 ): Promise<void> {
   // Stops a late worker from overwriting a run that was already closed.
   const stillRunning = and(eq(checkRun.id, runId), eq(checkRun.status, 'running'))
@@ -53,7 +58,7 @@ export async function executeRun(
     logger.info({ runId, checkId, status, durationMs, errorType }, 'run finished')
 
     try {
-      const change = await evaluateCheck(db, checkId, new Date())
+      const change = await evaluateCheck(db, checkId, new Date(), notifyQueue)
       if (change) {
         const { type, incidentId } = change
         logger.info({ runId, checkId, incidentId }, `incident ${type}`)

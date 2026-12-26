@@ -1,20 +1,32 @@
 // Opens and resolves a check's incidents, based on its latest runs.
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { fromDrizzle } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
 
-const { check, checkRun, incident } = schema
+import { QUEUES, type JobQueue, type NotifyJob } from './queues'
+
+const { check, checkRun, incident, notification } = schema
 
 const CONFIRM_AFTER_MS = 30_000
 
 export type IncidentChange = { type: 'opened' | 'resolved'; incidentId: string }
 
+type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
+
 /**
  * Call this after saving a run's result. Opens an incident when 2 of the last 3 runs failed, and
  * resolves it when the last 2 passed. When the latest run disagrees with the current state but isn't
  * enough to change it, the next run is moved forward to confirm it.
+ *
+ * With a `notifyQueue`, each change also saves and queues a notification, in the same transaction.
  */
-export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<IncidentChange | null> {
+export function evaluateCheck(
+  db: Db,
+  checkId: string,
+  now: Date,
+  notifyQueue: JobQueue | null = null,
+): Promise<IncidentChange | null> {
   return db.transaction(async (tx) => {
     // The lock makes runs that finish together take turns, so the last one sees every result.
     const [activeCheck] = await tx
@@ -61,6 +73,7 @@ export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<Incid
             resolvedReason: 'recovered',
           })
           .where(eq(incident.id, lastIncident.id))
+        if (notifyQueue) await queueNotification(tx, notifyQueue, lastIncident.id, 'recovered')
         return { type: 'resolved', incidentId: lastIncident.id }
       }
     } else {
@@ -72,6 +85,7 @@ export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<Incid
           .values({ checkId, startedAt: firstFailure.scheduledAt, openedAt: now })
           .returning({ id: incident.id })
         if (!opened) throw new Error('Insert returned no incident')
+        if (notifyQueue) await queueNotification(tx, notifyQueue, opened.id, 'opened')
         return { type: 'opened', incidentId: opened.id }
       }
       if (newestFailure !== latest) return null
@@ -89,4 +103,19 @@ export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<Incid
       .where(eq(check.id, checkId))
     return null
   })
+}
+
+async function queueNotification(
+  tx: Transaction,
+  notifyQueue: JobQueue,
+  incidentId: string,
+  type: 'opened' | 'recovered',
+): Promise<void> {
+  const [created] = await tx
+    .insert(notification)
+    .values({ incidentId, type })
+    .returning({ id: notification.id })
+  if (!created) throw new Error('Insert returned no notification')
+  const job = { data: { notificationId: created.id } satisfies NotifyJob }
+  await notifyQueue.insert(QUEUES.notify, [job], { db: fromDrizzle(tx, sql) })
 }
