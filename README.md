@@ -16,9 +16,13 @@ bun install
 cp .env.example .env            # then set the secrets
 createdb curlprit               # then set DATABASE_URL in .env
 bun run db:migrate
-bun run seed:owner              # creates the Owner from OWNER_EMAIL / OWNER_PASSWORD
 vp run dev                      # client :5190 · API :4100 · worker
 ```
+
+Then open http://localhost:5190 and create an account. Everyone sees only their own checks.
+
+> Don't put it on the internet yet: a check can request any address the server can reach, including its
+> private network.
 
 | Command               | What it does                                          |
 | --------------------- | ----------------------------------------------------- |

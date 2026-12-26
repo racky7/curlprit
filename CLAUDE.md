@@ -8,7 +8,7 @@ committed files. Full plan: `docs/PLAN.md`. v1 requirements: `docs/REQUIREMENTS.
 ## Stack
 
 Bun workspaces + Vite+ (`vp`: dev, check, test; oxlint + oxfmt). React + shadcn/ui (Base UI, `base-vega`) + Tailwind v4 +
-TanStack Router (file-based, `src/routes`) + TanStack Query (`src/queries`) + TanStack Form with Zod (`src/components/form`) (`apps/client`; see `adr/0001`, `adr/0002`), Hono on Bun (`apps/server`), Better Auth (email/password, sign-up disabled, one Owner),
+TanStack Router (file-based, `src/routes`) + TanStack Query (`src/queries`) + TanStack Form with Zod (`src/components/form`) (`apps/client`; see `adr/0001`, `adr/0002`), Hono on Bun (`apps/server`), Better Auth (email/password, anyone can sign up),
 Postgres + Drizzle (`packages/db`), pg-boss (`apps/worker`). Logging via `@curlprit/log`, a pino wrapper (no `console`):
 `logger.info({ runId }, 'message')`, errors as `{ err }`.
 Not decided yet: the chaos target API and a shared pure-logic package. Don't add them without asking.
@@ -17,7 +17,7 @@ Not decided yet: the chaos target API and a shared pure-logic package. Don't add
 
 - `vp run dev`: all apps (client :5190, server :4100, worker)
 - `vp check`: format, lint, typecheck · `vp fmt`: format · `vp test run`: tests
-- `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: Owner account
+- `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: an account from `.env`
 - Env: one `.env` at the repo root (copy `.env.example`); every app loads it.
 - Tests import from `vite-plus/test`. They need Postgres running and use `TEST_DATABASE_URL` (created and
   migrated automatically; the name must end in `_test`). Run `vp check` and `vp test run` before calling work done.
