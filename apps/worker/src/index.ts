@@ -3,15 +3,13 @@ import { PgBoss, type JobWithMetadata } from 'pg-boss'
 import { createDb } from '@curlprit/db'
 import { createLogger } from '@curlprit/log'
 
-import { env, slackConfig } from './env'
+import { env } from './env'
 import { executeRun } from './execute-run'
 import { QUEUES, setUpQueues, type NotifyJob, type RunCheckJob } from './queues'
 import { startScheduler } from './scheduler'
 import { sendNotification } from './send-notification'
 
 const logger = createLogger({ service: 'worker' })
-// A local constant, so the handler that uses it knows it's set.
-const slack = slackConfig
 const { db, close: closeDatabase } = createDb(env.DATABASE_URL, {
   // Without a limit, one stuck query would stop the scheduler for good.
   statementTimeoutMs: 10_000,
@@ -32,23 +30,24 @@ await boss.work<RunCheckJob>(
     burstWhenBatchFull: true,
   },
   async (jobs) => {
-    for (const job of jobs) await executeRun(db, job.data.runId, logger, slack && boss)
+    for (const job of jobs) await executeRun(db, job.data.runId, logger, boss)
   },
 )
 
-if (slack) {
-  const { WEB_ORIGIN: webOrigin } = env
-  await boss.work(
-    QUEUES.notify,
-    { includeMetadata: true },
-    async (jobs: JobWithMetadata<NotifyJob>[]) => {
-      for (const { data, retryCount, retryLimit } of jobs) {
-        const isLastTry = retryCount >= retryLimit
-        await sendNotification(db, data.notificationId, { slack, webOrigin, isLastTry, logger })
-      }
-    },
-  )
-}
+await boss.work(
+  QUEUES.notify,
+  { includeMetadata: true },
+  async (jobs: JobWithMetadata<NotifyJob>[]) => {
+    for (const { data, retryCount, retryLimit } of jobs) {
+      await sendNotification(db, data.notificationId, {
+        secretsKey: env.SECRETS_KEY,
+        webOrigin: env.WEB_ORIGIN,
+        isLastTry: retryCount >= retryLimit,
+        logger,
+      })
+    }
+  },
+)
 
 const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
 
@@ -57,7 +56,6 @@ logger.info(
     queues: Object.values(QUEUES),
     tickSeconds: env.SCHEDULER_TICK_SECONDS,
     concurrency: env.RUN_CONCURRENCY,
-    slack: slack ? 'on' : 'off',
   },
   'worker started',
 )

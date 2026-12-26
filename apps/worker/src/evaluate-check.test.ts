@@ -7,7 +7,7 @@ import { testDatabaseUrl } from '@curlprit/db/test-database'
 import { evaluateCheck } from './evaluate-check'
 import { QUEUES, type JobQueue } from './queues'
 
-const { check, checkRun, incident, notification } = schema
+const { check, checkRun, incident, notification, slackConnection } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 
 const START = new Date('2026-01-01T10:00:00Z')
@@ -185,7 +185,19 @@ describe('confirmation runs', () => {
 
 describe('notifications', () => {
   const notifyQueue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
-  beforeEach(() => vi.clearAllMocks())
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    await db.delete(slackConnection)
+    await db.insert(slackConnection).values({
+      botTokenEncrypted: 'not read here',
+      tokenHint: 'abcd',
+      teamId: 'T1',
+      teamName: 'Acme',
+      channelId: 'C1',
+      channelName: 'alerts',
+    })
+  })
+  afterAll(() => db.delete(slackConnection))
 
   /** Saves the runs, evaluating the check with a queue after the last one. */
   async function evaluateAfter(from: number, ...statuses: Status[]) {
@@ -216,9 +228,18 @@ describe('notifications', () => {
     expect(await evaluateAfter(2, 'failed')).toMatchObject({ type: 'opened' })
   })
 
-  test('are not saved without a queue', async () => {
-    await finishRuns(0, 'failed', 'failed', 'passed', 'passed')
-    expect(await readIncidents()).toHaveLength(1)
+  test.each([
+    ['Slack is not connected', () => db.delete(slackConnection)],
+    [
+      'no channel is chosen',
+      () => db.update(slackConnection).set({ channelId: null, channelName: null }),
+    ],
+  ])('are not saved while %s', async (_, turnOff) => {
+    await turnOff()
+    await evaluateAfter(0, 'failed', 'failed')
+    await evaluateAfter(2, 'passed', 'passed')
+    expect(await readIncidents()).toMatchObject([{ resolvedReason: 'recovered' }])
+    expect(notifyQueue.insert).not.toHaveBeenCalled()
     expect(await db.$count(notification)).toBe(0)
   })
 })

@@ -18,7 +18,8 @@ monitoring.
   Slack's limit of about one message per second per channel.
 - **Temporary problems** are tried again 10 times over about half an hour. Problems with the setup, such
   as a wrong token, fail at once.
-- **The token is an environment variable**, as there is no encrypted storage for secrets yet.
+- **The token is an environment variable**, as there is no encrypted storage for secrets yet. Replaced by
+  [0005](0005-encrypt-secrets-in-postgres.md).
 
 Calling Slack straight after the transaction was the alternative. It needs no table, but a crash or a
 short Slack outage would lose the alert.

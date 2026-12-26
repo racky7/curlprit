@@ -26,23 +26,22 @@ vp run dev                      # client :5190 · API :4100 · worker
 | `vp fmt`              | Format with oxfmt                                     |
 | `vp test run`         | Run tests; needs Postgres running                     |
 | `bun run db:generate` | Generate a Drizzle migration after schema changes     |
-| `bun run slack:test`  | Post a test message to Slack                          |
 
 ## Slack alerts
 
 Optional. Curlprit posts when an incident opens, and replies in the thread when it recovers.
 
-1. Create a [Slack app](https://api.slack.com/apps) with the `chat:write` bot scope and install it.
-2. Invite the bot to a channel.
-3. Set `SLACK_BOT_TOKEN` and `SLACK_CHANNEL_ID` in `.env`, then run `bun run slack:test`.
+Open **Settings → Integrations** and follow the steps there: create the Slack app from the link, paste its
+bot token and pick a channel. The token is stored encrypted with `SECRETS_KEY`.
 
 ## Layout
 
-| Path           | Contents                                                            |
-| -------------- | ------------------------------------------------------------------- |
-| `apps/client`  | React + shadcn/ui + Tailwind v4, built with Vite+                   |
-| `apps/server`  | Hono API on Bun, Better Auth                                        |
-| `apps/worker`  | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
-| `packages/db`  | Drizzle schema, migrations and client                               |
-| `packages/log` | Structured JSON logging                                             |
-| `adr/`         | Architecture decision records                                       |
+| Path             | Contents                                                            |
+| ---------------- | ------------------------------------------------------------------- |
+| `apps/client`    | React + shadcn/ui + Tailwind v4, built with Vite+                   |
+| `apps/server`    | Hono API on Bun, Better Auth                                        |
+| `apps/worker`    | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
+| `packages/db`    | Drizzle schema, migrations and client                               |
+| `packages/log`   | Structured JSON logging                                             |
+| `packages/slack` | Calls to Slack's API                                                |
+| `adr/`           | Architecture decision records                                       |

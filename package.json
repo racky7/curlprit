@@ -9,8 +9,7 @@
   "scripts": {
     "db:generate": "bun run --filter @curlprit/db db:generate",
     "db:migrate": "bun run --filter @curlprit/db db:migrate",
-    "seed:owner": "bun run --filter @curlprit/server seed:owner",
-    "slack:test": "bun run --filter @curlprit/worker slack:test"
+    "seed:owner": "bun run --filter @curlprit/server seed:owner"
   },
   "devDependencies": {
     "vite": "catalog:",

@@ -20,7 +20,7 @@ import { testDatabaseUrl } from '@curlprit/db/test-database'
 import { executeRun } from './execute-run'
 import type { JobQueue } from './queues'
 
-const { check, checkRun, incident } = schema
+const { check, checkRun, incident, slackConnection } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 const logger = { info: vi.fn(), error: vi.fn() }
 
@@ -40,6 +40,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   await db.delete(check)
+  await db.delete(slackConnection)
   requestCount = 0
   handler = (_, response) => response.end('ok')
 })
@@ -169,6 +170,14 @@ describe('incidents', () => {
   test('open and resolve as runs finish, queueing a notification each time', async () => {
     const { id: checkId } = await insertCheck()
     const notifyQueue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
+    await db.insert(slackConnection).values({
+      botTokenEncrypted: 'not read here',
+      tokenHint: 'abcd',
+      teamId: 'T1',
+      teamName: 'Acme',
+      channelId: 'C1',
+      channelName: 'alerts',
+    })
     // Due after any incident resolved in this test, so every run counts.
     const minutesFromNow = (Date.now() - DUE_AT.getTime()) / 60_000
     const runNext = async (minute: number, status: number) => {

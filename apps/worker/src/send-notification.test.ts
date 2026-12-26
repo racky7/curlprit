@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
@@ -5,13 +6,16 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
+import { encryptSecret } from '@curlprit/db/secrets'
 import { testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { sendNotification } from './send-notification'
 
-const { check, checkRun, incident, notification } = schema
+const { check, checkRun, incident, notification, slackConnection } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 2 })
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }
+
+const secretsKey = randomBytes(32)
 
 const START = new Date('2026-01-01T10:00:00Z')
 const minute = (minutes: number) => new Date(START.getTime() + minutes * 60_000)
@@ -19,7 +23,7 @@ const minute = (minutes: number) => new Date(START.getTime() + minutes * 60_000)
 type Reply = { status?: number; body: object }
 /** Slack's next answers. Once they run out, it accepts every message. */
 let replies: Reply[]
-let requests: { authorization?: string; body: Record<string, unknown> }[]
+let requests: { authorization?: string; body: Record<string, string> }[]
 let server: Server
 let apiUrl: string
 let incidentId: string
@@ -28,7 +32,7 @@ beforeAll(async () => {
   server = createServer(async (request, response) => {
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(chunk)
-    const body = JSON.parse(Buffer.concat(chunks).toString())
+    const body = Object.fromEntries(new URLSearchParams(Buffer.concat(chunks).toString()))
     requests.push({ authorization: request.headers.authorization, body })
     const accepted = { body: { ok: true, channel: body.channel, ts: `ts-${requests.length}` } }
     const { status = 200, body: answer }: Reply = replies.shift() ?? accepted
@@ -42,6 +46,15 @@ beforeEach(async () => {
   vi.clearAllMocks()
   replies = []
   requests = []
+  await db.delete(slackConnection)
+  await db.insert(slackConnection).values({
+    botTokenEncrypted: encryptSecret(secretsKey, 'slack.bot_token', 'test-token'),
+    tokenHint: 'oken',
+    teamId: 'T1',
+    teamName: 'Acme',
+    channelId: 'C1',
+    channelName: 'alerts',
+  })
   await db.delete(check)
   const [createdCheck] = await db
     .insert(check)
@@ -73,6 +86,7 @@ beforeEach(async () => {
   incidentId = createdIncident.id
 })
 afterAll(async () => {
+  await db.delete(slackConnection)
   await db.delete(check)
   server.closeAllConnections()
   await new Promise((resolve) => server.close(resolve))
@@ -95,10 +109,11 @@ async function save(
 
 const send = (id: string, isLastTry = false) =>
   sendNotification(db, id, {
-    slack: { token: 'test-token', channelId: 'C1', apiUrl },
+    secretsKey,
     webOrigin: 'http://localhost:5190',
     isLastTry,
     logger,
+    slackApiUrl: apiUrl,
   })
 
 async function read(id: string) {
@@ -113,7 +128,7 @@ describe('an accepted message', () => {
     const id = await save('opened')
     await send(id)
     expect(requests).toMatchObject([
-      { authorization: 'Bearer test-token', body: { channel: 'C1', unfurl_links: false } },
+      { authorization: 'Bearer test-token', body: { channel: 'C1', unfurl_links: 'false' } },
     ])
     expect(requests[0]?.body).not.toHaveProperty('thread_ts')
     // The newest failure when the incident opened.
@@ -123,6 +138,7 @@ describe('an accepted message', () => {
       sentAt: expect.any(Date),
       slackChannelId: 'C1',
       slackTs: 'ts-1',
+      slackTeamId: 'T1',
     })
   })
 
@@ -135,15 +151,17 @@ describe('an accepted message', () => {
 })
 
 describe('a recovery', () => {
-  const inThread = { channel: 'C-old', thread_ts: 'ts-old', reply_broadcast: true }
+  const inThread = { channel: 'C-old', thread_ts: 'ts-old', reply_broadcast: 'true' }
+  const inOldChannel = {
+    status: 'sent' as const,
+    sentAt: minute(2),
+    slackChannelId: 'C-old',
+    slackTs: 'ts-old',
+    slackTeamId: 'T1',
+  }
 
   test("replies in the opened message's thread and channel, and shows in the channel", async () => {
-    await save('opened', {
-      status: 'sent',
-      sentAt: minute(2),
-      slackChannelId: 'C-old',
-      slackTs: 'ts-old',
-    })
+    await save('opened', inOldChannel)
     await send(await save('recovered'))
     expect(requests).toMatchObject([{ body: inThread }])
     expect(requests[0]?.body.text).toContain('Orders API recovered')
@@ -162,8 +180,11 @@ describe('a recovery', () => {
     expect(requests).toHaveLength(2)
   })
 
-  test('is posted on its own if the opened message was never sent', async () => {
-    await save('opened', { status: 'failed', error: 'HTTP 503' })
+  test.each([
+    ['was never sent', { status: 'failed' as const, error: 'HTTP 503' }],
+    ['is in another workspace', { ...inOldChannel, slackTeamId: 'T-old' }],
+  ])('is posted on its own if the opened message %s', async (_, opened) => {
+    await save('opened', opened)
     await send(await save('recovered'))
     expect(requests).toMatchObject([{ body: { channel: 'C1' } }])
     expect(requests[0]?.body).not.toHaveProperty('thread_ts')
@@ -203,6 +224,36 @@ describe('a problem', () => {
       { incidentId, type: 'opened', error: 'not_in_channel' },
       'slack notification failed',
     )
+  })
+})
+
+describe('the connection', () => {
+  test('is read for every try, so a retry uses a new token', async () => {
+    const id = await save('opened')
+    replies = [{ status: 503, body: {} }]
+    await expect(send(id)).rejects.toThrow('Slack: HTTP 503')
+    await db
+      .update(slackConnection)
+      .set({ botTokenEncrypted: encryptSecret(secretsKey, 'slack.bot_token', 'new-token') })
+    await send(id)
+    expect(requests.at(-1)?.authorization).toBe('Bearer new-token')
+  })
+
+  test.each([
+    ["Slack isn't connected", () => db.delete(slackConnection)],
+    [
+      "The Slack token can't be read",
+      () =>
+        db.update(slackConnection).set({
+          botTokenEncrypted: encryptSecret(randomBytes(32), 'slack.bot_token', 'test-token'),
+        }),
+    ],
+  ])('fails the notification at once: %s', async (error, breakIt) => {
+    const id = await save('opened')
+    await breakIt()
+    await send(id)
+    expect(await read(id)).toMatchObject({ status: 'failed', error })
+    expect(requests).toEqual([])
   })
 })
 

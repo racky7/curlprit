@@ -1,12 +1,12 @@
 // Opens and resolves a check's incidents, based on its latest runs.
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { and, desc, eq, gt, inArray, isNotNull, sql } from 'drizzle-orm'
 import { fromDrizzle } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
 
 import { QUEUES, type JobQueue, type NotifyJob } from './queues'
 
-const { check, checkRun, incident, notification } = schema
+const { check, checkRun, incident, notification, slackConnection } = schema
 
 const CONFIRM_AFTER_MS = 30_000
 
@@ -19,7 +19,8 @@ type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
  * resolves it when the last 2 passed. When the latest run disagrees with the current state but isn't
  * enough to change it, the next run is moved forward to confirm it.
  *
- * With a `notifyQueue`, each change also saves and queues a notification, in the same transaction.
+ * With a `notifyQueue` and Slack on, each change also saves and queues a notification, in the same
+ * transaction.
  */
 export function evaluateCheck(
   db: Db,
@@ -111,6 +112,8 @@ async function queueNotification(
   incidentId: string,
   type: 'opened' | 'recovered',
 ): Promise<void> {
+  const isSlackOn = (await tx.$count(slackConnection, isNotNull(slackConnection.channelId))) > 0
+  if (!isSlackOn) return
   const [created] = await tx
     .insert(notification)
     .values({ incidentId, type })

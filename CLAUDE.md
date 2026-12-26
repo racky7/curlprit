@@ -18,8 +18,8 @@ Not decided yet: the chaos target API and a shared pure-logic package. Don't add
 - `vp run dev`: all apps (client :5190, server :4100, worker)
 - `vp check`: format, lint, typecheck · `vp fmt`: format · `vp test run`: tests
 - `bun run db:generate` / `bun run db:migrate`: Drizzle migrations · `bun run seed:owner`: Owner account
-- `bun run slack:test`: post a test message to Slack
 - Env: one `.env` at the repo root (copy `.env.example`); every app loads it.
+- Slack is set up in Settings → Integrations. Secrets in Postgres go through `@curlprit/db/secrets`.
 - Tests import from `vite-plus/test`. They need Postgres running and use `TEST_DATABASE_URL` (created and
   migrated automatically; the name must end in `_test`). Run `vp check` and `vp test run` before calling work done.
 

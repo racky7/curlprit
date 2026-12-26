@@ -6,12 +6,12 @@
   "scripts": {
     "check": "vp check",
     "dev": "NODE_ENV=development bun --env-file=../../.env --watch src/index.ts",
-    "start": "bun --env-file=../../.env src/index.ts",
-    "slack:test": "bun --env-file=../../.env scripts/test-slack.ts"
+    "start": "bun --env-file=../../.env src/index.ts"
   },
   "dependencies": {
     "@curlprit/db": "workspace:*",
     "@curlprit/log": "workspace:*",
+    "@curlprit/slack": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "json-p3": "^3.1.0",
     "pg-boss": "^12.43.0",
