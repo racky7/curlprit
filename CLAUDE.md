@@ -22,6 +22,11 @@ Not decided yet: the chaos target API and a shared pure-logic package. Don't add
 - Tests import from `vite-plus/test`. They need Postgres running and use `TEST_DATABASE_URL` (created and
   migrated automatically; the name must end in `_test`). Run `vp check` and `vp test run` before calling work done.
 
+## Ownership
+
+Every check belongs to a user. Server functions that touch checks, runs or incidents take the `userId` from
+`c.get('userId')`, and answer 404 for someone else's. Add new routes to `ownership.test.ts`.
+
 ## Context
 
 - Portfolio project for backend-focused full-stack roles. Favor depth, tests and clear
