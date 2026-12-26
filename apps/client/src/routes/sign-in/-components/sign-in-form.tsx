@@ -27,7 +27,6 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
     validators: { onDynamic: signInSchema },
     canSubmitWhenInvalid: true,
     onSubmit: async ({ value, formApi }) => {
-      formApi.setErrorMap({ onSubmit: undefined })
       try {
         await signInWithEmail({ email: value.email.trim(), password: value.password })
       } catch (error) {
@@ -46,6 +45,8 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
+        // A leftover server error counts as invalid, and onSubmit doesn't run while invalid.
+        form.setErrorMap({ onSubmit: undefined })
         void form.handleSubmit()
       }}
     >
@@ -59,17 +60,12 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
                   type="email"
                   placeholder="you@example.com"
                   autoComplete="email"
-                  disabled={isSubmitting}
                 />
               )}
             </form.AppField>
             <form.AppField name="password">
               {(field) => (
-                <field.PasswordField
-                  label="Password"
-                  placeholder="Enter your password"
-                  disabled={isSubmitting}
-                />
+                <field.PasswordField label="Password" placeholder="Enter your password" />
               )}
             </form.AppField>
             <form.Subscribe selector={(state) => state.errorMap.onSubmit}>
@@ -86,6 +82,8 @@ export default function SignInForm({ redirectTo }: SignInFormProps) {
                 ) : null
               }}
             </form.Subscribe>
+            {/* Only the button is disabled while submitting: disabling a focused input drops its
+                focus, so Enter would stop working after a failed attempt. */}
             {/* bg-clip-border: fill the transparent border so the button lines up with the inputs. */}
             <Button type="submit" disabled={isSubmitting} className="bg-clip-border">
               {isSubmitting ? 'Signing in…' : 'Sign in'}

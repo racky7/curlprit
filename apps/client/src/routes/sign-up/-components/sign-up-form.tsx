@@ -31,7 +31,6 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
     validators: { onDynamic: signUpSchema },
     canSubmitWhenInvalid: true,
     onSubmit: async ({ value: { name, email, password }, formApi }) => {
-      formApi.setErrorMap({ onSubmit: undefined })
       try {
         await signUpWithEmail({ name: name.trim(), email: email.trim(), password })
       } catch (error) {
@@ -51,6 +50,8 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
+        // A leftover server error counts as invalid, and onSubmit doesn't run while invalid.
+        form.setErrorMap({ onSubmit: undefined })
         void form.handleSubmit()
       }}
     >
@@ -58,9 +59,7 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
         {(isSubmitting) => (
           <FieldGroup className="gap-6">
             <form.AppField name="name">
-              {(field) => (
-                <field.TextField label="Name" autoComplete="name" disabled={isSubmitting} />
-              )}
+              {(field) => <field.TextField label="Name" autoComplete="name" />}
             </form.AppField>
             <form.AppField name="email">
               {(field) => (
@@ -69,7 +68,6 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
                   type="email"
                   placeholder="you@example.com"
                   autoComplete="email"
-                  disabled={isSubmitting}
                 />
               )}
             </form.AppField>
@@ -79,7 +77,6 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
                   label="Password"
                   placeholder="At least 12 characters"
                   autoComplete="new-password"
-                  disabled={isSubmitting}
                 />
               )}
             </form.AppField>
@@ -97,6 +94,8 @@ export default function SignUpForm({ redirectTo }: SignUpFormProps) {
                 ) : null
               }}
             </form.Subscribe>
+            {/* Only the button is disabled while submitting: disabling a focused input drops its
+                focus, so Enter would stop working after a failed attempt. */}
             {/* bg-clip-border: fill the transparent border so the button lines up with the inputs. */}
             <Button type="submit" disabled={isSubmitting} className="bg-clip-border">
               {isSubmitting ? 'Creating your account…' : 'Create account'}

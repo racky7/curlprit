@@ -51,7 +51,6 @@ function PersonalInfoForm() {
     validators: { onDynamic: personalInfoSchema },
     canSubmitWhenInvalid: true,
     onSubmit: async ({ value, formApi }) => {
-      formApi.setErrorMap({ onSubmit: undefined })
       const name = value.name.trim()
       try {
         await updateUserName(name)
@@ -74,6 +73,8 @@ function PersonalInfoForm() {
       onSubmit={(event) => {
         event.preventDefault()
         event.stopPropagation()
+        // A leftover server error counts as invalid, and onSubmit doesn't run while invalid.
+        form.setErrorMap({ onSubmit: undefined })
         void form.handleSubmit()
       }}
     >
