@@ -106,6 +106,17 @@
         "typescript": "^7",
       },
     },
+    "packages/slack": {
+      "name": "@curlprit/slack",
+      "version": "0.0.0",
+      "dependencies": {
+        "zod": "^4.6.7",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "typescript": "^7",
+      },
+    },
   },
   "overrides": {
     "vite": "catalog:",
@@ -180,6 +191,8 @@
     "@curlprit/log": ["@curlprit/log@workspace:packages/log"],
 
     "@curlprit/server": ["@curlprit/server@workspace:apps/server"],
+
+    "@curlprit/slack": ["@curlprit/slack@workspace:packages/slack"],
 
     "@curlprit/worker": ["@curlprit/worker@workspace:apps/worker"],
 
