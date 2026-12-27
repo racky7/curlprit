@@ -32,13 +32,12 @@ export async function buildEvidence(db: Db, incidentId: string): Promise<number>
     orderBy: desc(checkRun.scheduledAt),
   })
   if (!failedRun) throw new Error('The incident has no failed run')
-  const isEarlierPass = and(
-    eq(checkRun.checkId, checkId),
-    eq(checkRun.status, 'passed'),
-    lt(checkRun.scheduledAt, failedRun.scheduledAt),
-  )
   const passes = await db.query.checkRun.findMany({
-    where: isEarlierPass,
+    where: and(
+      eq(checkRun.checkId, checkId),
+      eq(checkRun.status, 'passed'),
+      lt(checkRun.scheduledAt, failedRun.scheduledAt),
+    ),
     orderBy: desc(checkRun.scheduledAt),
     limit: COMPARED_PASSES,
   })
@@ -120,7 +119,14 @@ export async function buildEvidence(db: Db, incidentId: string): Promise<number>
         passCount: count(),
       })
       .from(checkRun)
-      .where(and(isEarlierPass, gte(checkRun.scheduledAt, dayBefore)))
+      .where(
+        and(
+          eq(checkRun.checkId, checkId),
+          eq(checkRun.status, 'passed'),
+          gte(checkRun.scheduledAt, dayBefore),
+          lt(checkRun.scheduledAt, failedRun.scheduledAt),
+        ),
+      )
     if (normal && normal.passCount >= MIN_TIMED_PASSES) {
       const isSlow = durationMs > SLOW_FACTOR * normal.p95Ms
       items.push({ kind: 'response_time', durationMs, ...normal, isSlow })
