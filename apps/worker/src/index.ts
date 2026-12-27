@@ -35,20 +35,25 @@ await boss.work<RunCheckJob>(
   },
 )
 
-await boss.work<BuildEvidenceJob>(QUEUES.buildEvidence, async (jobs) => {
-  for (const { data } of jobs) {
-    const { incidentId } = data
-    try {
-      const count = await buildEvidence(db, incidentId)
-      logger.info({ incidentId, count }, 'evidence built')
-    } catch (error) {
-      // Drizzle's message lists the query's values, which can include headers. pg-boss saves it too.
-      const err = error instanceof DrizzleQueryError ? error.cause : error
-      logger.error({ err, incidentId }, 'evidence failed')
-      throw err
+// One outage can open many incidents at once, so this doesn't wait for the next poll either.
+await boss.work<BuildEvidenceJob>(
+  QUEUES.buildEvidence,
+  { burstWhenBatchFull: true },
+  async (jobs) => {
+    for (const { data } of jobs) {
+      const { incidentId } = data
+      try {
+        const count = await buildEvidence(db, incidentId)
+        logger.info({ incidentId, count }, 'evidence built')
+      } catch (error) {
+        // Drizzle's message lists the query's values, which can include headers. pg-boss saves it too.
+        const err = error instanceof DrizzleQueryError ? error.cause : error
+        logger.error({ err, incidentId }, 'evidence failed')
+        throw err
+      }
     }
-  }
-})
+  },
+)
 
 const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
 
