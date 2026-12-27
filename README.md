@@ -24,6 +24,15 @@ Then open http://localhost:5190 and create an account. Everyone sees only their 
 > Don't put it on the internet yet: a check can request any address the server can reach, including its
 > private network.
 
+## Incidents and evidence
+
+A check opens an incident when 2 of its last 3 runs fail. Curlprit then compares the failure with the last
+5 passing runs and looks at your other checks. The incident page shows what it found: changed fields, headers
+and response times, a recent edit of the check, and whether other checks fail too. Passing runs keep the names
+and types of the response's fields, never its values.
+
+## Commands
+
 | Command               | What it does                                          |
 | --------------------- | ----------------------------------------------------- |
 | `vp check`            | Format check, lint (oxlint, type-aware) and typecheck |

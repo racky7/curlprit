@@ -11,6 +11,7 @@ import { incidentQueryOptions, type Incident } from '@/queries/incidents'
 
 import LoadError from '../-components/load-error'
 import RunHistory from '../-components/run-history'
+import IncidentEvidence from './-components/incident-evidence'
 import IncidentStatus from './-components/incident-status'
 
 export const Route = createFileRoute('/_authenticated/incidents/$incidentId')({
@@ -69,6 +70,7 @@ function IncidentPage() {
           </h2>
           <Timeline incident={incident} />
         </Card>
+        <IncidentEvidence incident={incident} now={dataUpdatedAt} />
         <section className="flex flex-col gap-4">
           <h2>Runs</h2>
           {/* Resolving changes the period, which loads the runs again: only this part should wait. */}
