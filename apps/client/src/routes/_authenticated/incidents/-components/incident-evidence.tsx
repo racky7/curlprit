@@ -104,8 +104,7 @@ function EvidenceItem({ evidence }: { evidence: Evidence }) {
       )
 
     case 'fields': {
-      const { isJson, removed, added, retyped, omittedCount } = evidence
-      if (!isJson) return <h3>The response is no longer JSON</h3>
+      const { removed, added, retyped, omittedCount } = evidence
       return (
         <>
           <h3>The response has different fields</h3>

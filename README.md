@@ -28,8 +28,8 @@ Then open http://localhost:5190 and create an account. Everyone sees only their 
 
 A check opens an incident when 2 of its last 3 runs fail. Curlprit then compares the failure with the last
 5 passing runs and looks at your other checks. The incident page shows what it found: changed fields, headers
-and response times, a recent edit of the check, and whether other checks fail too. Passing runs keep the names
-and types of the response's fields, never its values.
+and response times, a recent edit of the check, and whether other checks fail too. To compare them, every run
+keeps the first 16 KB of its response body.
 
 ## Commands
 
