@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core'
 
 import type { AssertionResult, RunErrorType } from '../checks'
+import type { ResponseFields } from '../evidence'
 import { check } from './checks'
 
 /** `failed` means the monitored API is at fault; `error` means Curlprit is. */
@@ -48,6 +49,8 @@ export const checkRun = pgTable(
     responseHeaders: jsonb().$type<Record<string, string>>(),
     /** The start of the body. Only failed runs keep it. */
     responseBody: text(),
+    /** Names and types from the whole JSON body, without its values. Null if there was no such body. */
+    responseFields: jsonb().$type<ResponseFields | 'too_many'>(),
     assertionResults: jsonb().$type<AssertionResult[]>(),
   },
   (table) => [

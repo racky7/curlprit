@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./checks": "./src/checks.ts",
+    "./evidence": "./src/evidence.ts",
     "./schema": "./src/schema/index.ts",
     "./test-database": "./src/test-database.ts"
   },
