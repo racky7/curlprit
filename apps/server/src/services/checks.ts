@@ -60,21 +60,24 @@ export function updateCheck(
     const result = createCheckSchema.safeParse({ ...current, ...edit })
     if (!result.success) return { status: 'invalid', error: result.error }
 
-    const openIncident = and(eq(incident.checkId, id), isNull(incident.resolvedAt))
     if (!result.data.isActive) {
       // A paused check has no runs, so its incident could never recover.
       await tx
         .update(incident)
         .set({ resolvedAt: new Date(), resolvedReason: 'check_paused' })
-        .where(openIncident)
+        .where(and(eq(incident.checkId, id), isNull(incident.resolvedAt)))
     }
     // The edit may be the fix, so find out right away.
-    const hasOpenIncident = (await tx.$count(incident, openIncident)) > 0
+    const openIncidentCount = await tx.$count(
+      incident,
+      and(eq(incident.checkId, id), isNull(incident.resolvedAt)),
+    )
 
     // Otherwise a new interval would only apply after the next run, up to a day away.
     const intervalChanged = result.data.intervalSeconds !== current.intervalSeconds
     const resumed = result.data.isActive && !current.isActive
-    const nextRunAt = intervalChanged || resumed || hasOpenIncident ? new Date() : current.nextRunAt
+    const nextRunAt =
+      intervalChanged || resumed || openIncidentCount > 0 ? new Date() : current.nextRunAt
 
     const [updated] = await tx
       .update(check)

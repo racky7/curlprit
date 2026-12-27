@@ -46,7 +46,7 @@ export const checkRun = pgTable(
     responseStatus: integer(),
     /** By lowercase name. Cookie values are masked. */
     responseHeaders: jsonb().$type<Record<string, string>>(),
-    /** The start of the body. Only failed runs keep it. */
+    /** The first 16 KB of the body. */
     responseBody: text(),
     assertionResults: jsonb().$type<AssertionResult[]>(),
   },
