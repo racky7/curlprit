@@ -14,6 +14,8 @@ const DAY_MS = 24 * 60 * 60_000
 const MIN_TIMED_PASSES = 10
 const SLOW_FACTOR = 3
 
+type CheckRun = typeof checkRun.$inferSelect
+
 /** Returns how many items were saved: none if the incident is gone, or already has its evidence. */
 export async function buildEvidence(db: Db, incidentId: string): Promise<number> {
   const [found] = await db
@@ -75,27 +77,10 @@ export async function buildEvidence(db: Db, incidentId: string): Promise<number>
     })
   }
 
-  // Does the response have different fields?
-  const fieldChanges = findChanges(
-    readFieldTypes(failedRun.responseBody),
-    passes.map((pass) => readFieldTypes(pass.responseBody)),
-  )
-  if (fieldChanges.length > 0) {
-    // If `$.data` is gone, so is `$.data.id`. Only the first one is worth showing.
-    const changes = fieldChanges.filter(
-      ({ name }) =>
-        !fieldChanges.some(
-          (other) => name.startsWith(`${other.name}.`) || name.startsWith(`${other.name}[`),
-        ),
-    )
-    items.push({ kind: 'fields', changes })
-  }
+  const fieldChanges = findFieldChanges(failedRun, passes)
+  if (fieldChanges.length > 0) items.push({ kind: 'fields', changes: fieldChanges })
 
-  // Does it have different headers?
-  const headerChanges = findChanges(
-    failedRun.responseHeaders,
-    passes.map((pass) => pass.responseHeaders),
-  )
+  const headerChanges = findHeaderChanges(failedRun, passes)
   if (headerChanges.length > 0) items.push({ kind: 'headers', changes: headerChanges })
 
   // Was the check edited between the last pass and the failure?
@@ -173,24 +158,54 @@ export async function buildEvidence(db: Db, incidentId: string): Promise<number>
   return items.length
 }
 
-type Values = Record<string, string>
+/** Finds headers that were the same in all passed runs, and are different in the failed run. */
+function findHeaderChanges(failedRun: CheckRun, passes: CheckRun[]): Change[] {
+  const now = failedRun.responseHeaders
+  const before = passes.map((pass) => pass.responseHeaders ?? {})
+  // One passed run can't show which headers stay the same.
+  if (!now || before.length < 2) return []
 
-/**
- * If all passed runs agree on something and the failed run doesn't, it changed. What differs between passed
- * runs, such as a date or an optional field, is normal.
- */
-function findChanges(failed: Values | null, passes: (Values | null)[]): Change[] {
-  const passed = passes.filter((values) => values !== null)
-  // One passed run can't show what stays the same.
-  if (!failed || passed.length < 2) return []
+  const changes: Change[] = []
+  const names = new Set([...before, now].flatMap((headers) => Object.keys(headers)))
+  for (const name of names) {
+    const oldValue = before[0]?.[name]
+    const newValue = now[name]
+    // A header like `date` is different every time, so it says nothing.
+    const wasStable = before.every((headers) => headers[name] === oldValue)
+    if (wasStable && newValue !== oldValue) {
+      changes.push({ name, before: oldValue ?? null, after: newValue ?? null })
+    }
+  }
+  return changes
+}
 
-  const names = new Set([...passed, failed].flatMap((values) => Object.keys(values)))
-  return [...names].flatMap((name) => {
-    const before = passed[0]?.[name] ?? null
-    const after = failed[name] ?? null
-    const passesAgree = passed.every((values) => (values[name] ?? null) === before)
-    return passesAgree && before !== after ? [{ name, before, after }] : []
-  })
+/** Finds JSON fields that had the same type in all passed runs, and are different in the failed run. */
+function findFieldChanges(failedRun: CheckRun, passes: CheckRun[]): Change[] {
+  const now = readFieldTypes(failedRun.responseBody)
+  const before = passes
+    .map((pass) => readFieldTypes(pass.responseBody))
+    .filter((fields) => fields !== null)
+  // One passed run can't show which fields are always there.
+  if (!now || before.length < 2) return []
+
+  const changes: Change[] = []
+  const paths = new Set([...before, now].flatMap((fields) => Object.keys(fields)))
+  for (const path of paths) {
+    // If `$.data` is gone, so is `$.data.id`. Only the first one is worth showing.
+    const isInsideChange = changes.some(
+      ({ name }) => path.startsWith(`${name}.`) || path.startsWith(`${name}[`),
+    )
+    if (isInsideChange) continue
+
+    const oldType = before[0]?.[path]
+    const newType = now[path]
+    // An optional field is only there sometimes, so it says nothing.
+    const wasStable = before.every((fields) => fields[path] === oldType)
+    if (wasStable && newType !== oldType) {
+      changes.push({ name: path, before: oldType ?? null, after: newType ?? null })
+    }
+  }
+  return changes
 }
 
 /**
@@ -198,7 +213,7 @@ function findChanges(failed: Values | null, passes: (Values | null)[]): Change[]
  * in assertions: `$` is the whole body, and `[*]` is any item of a list. `{ "id": 5, "tags": ["a", null] }`
  * becomes `{ "$": "object", "$.id": "number", "$.tags": "array", "$.tags[*]": "null or string" }`.
  */
-function readFieldTypes(body: string | null): Values | null {
+function readFieldTypes(body: string | null): Record<string, string> | null {
   const types: Record<string, Set<string>> = {}
 
   /** Adds the type of a value, then does the same for everything inside it. */
