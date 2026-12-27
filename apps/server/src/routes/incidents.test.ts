@@ -130,9 +130,26 @@ test('returns one incident with its check, without the request headers', async (
         resolvedAt: minute(6).toISOString(),
         resolvedReason: 'recovered',
         check: { name: 'Health check', method: 'GET', url: 'https://api.example.com/health' },
+        evidence: [],
       },
     },
   })
+})
+
+test('returns the evidence of an incident in order', async () => {
+  const incidentId = await insertIncident(await insertCheck('Health check'), 5)
+  const edit = (minutes: number) => ({
+    kind: 'check_edit' as const,
+    editedAt: minute(minutes).toISOString(),
+  })
+  await db.insert(schema.evidence).values([
+    { incidentId, number: 2, content: edit(2) },
+    { incidentId, number: 1, content: edit(1) },
+  ])
+  expect((await request(`/${incidentId}`)).body.incident.evidence).toEqual([
+    { number: 1, content: edit(1) },
+    { number: 2, content: edit(2) },
+  ])
 })
 
 test('answers 404 for a missing incident, and 400 for a bad id', async () => {

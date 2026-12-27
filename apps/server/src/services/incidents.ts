@@ -1,8 +1,8 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm'
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
-const { check, incident } = schema
+const { check, evidence, incident } = schema
 
 const PAGE_SIZE = 50
 
@@ -39,7 +39,7 @@ export async function listIncidents(db: Db, userId: string, before?: string) {
   return { incidents: incidents.slice(0, PAGE_SIZE), hasMore: incidents.length > PAGE_SIZE }
 }
 
-/** Undefined if there is no such incident, or it is someone else's. */
+/** With its check and evidence. Undefined if there is no such incident, or it is someone else's. */
 export async function getIncident(db: Db, userId: string, id: string) {
   const [found] = await db
     .select({ incident, name: check.name, config: check.config })
@@ -47,7 +47,16 @@ export async function getIncident(db: Db, userId: string, id: string) {
     .innerJoin(check, eq(check.id, incident.checkId))
     .where(and(eq(incident.id, id), eq(check.userId, userId)))
   if (!found) return
+  const items = await db
+    .select({ number: evidence.number, content: evidence.content })
+    .from(evidence)
+    .where(eq(evidence.incidentId, id))
+    .orderBy(asc(evidence.number))
   const { name, config } = found
   // Not the whole config: its headers can hold credentials, and nothing here needs them.
-  return { ...found.incident, check: { name, method: config.method, url: config.url } }
+  return {
+    ...found.incident,
+    check: { name, method: config.method, url: config.url },
+    evidence: items,
+  }
 }
