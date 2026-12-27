@@ -42,9 +42,11 @@ export async function listRuns(
   return { runs: runs.slice(0, PAGE_SIZE), hasMore: runs.length > PAGE_SIZE }
 }
 
+/** Without the response's field names, which only the worker uses. */
 export async function getRun(db: Db, userId: string, checkId: string, runId: string) {
+  const { responseFields: _, ...columns } = getTableColumns(checkRun)
   const [run] = await db
-    .select(getTableColumns(checkRun))
+    .select(columns)
     .from(checkRun)
     .innerJoin(check, eq(check.id, checkRun.checkId))
     .where(and(eq(check.userId, userId), eq(checkRun.checkId, checkId), eq(checkRun.id, runId)))

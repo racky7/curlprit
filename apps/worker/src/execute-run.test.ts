@@ -156,6 +156,27 @@ describe('the saved result', () => {
     expect(responseBody).toBe(`a${'é'.repeat(8_191)}`)
   })
 
+  test('has the field names and types of the whole body, also for a passed run', async () => {
+    // The last field is far beyond the 16 KB of the body that is kept.
+    handler = (_, response) => response.end(JSON.stringify({ text: 'x'.repeat(50_000), last: 1 }))
+    const responseFields = { $: ['object'], '$.text': ['string'], '$.last': ['number'] }
+    expect(await runCheck()).toMatchObject({ status: 'passed', responseFields })
+    expect(await runCheck({ assertions: [statusIs(201)] })).toMatchObject({
+      status: 'failed',
+      responseFields,
+    })
+  })
+
+  test('has no field names if the body is not JSON or did not arrive in full', async () => {
+    expect((await runCheck()).responseFields).toBeNull()
+    handler = (_, response) => response.writeHead(200).write('{"id":1}')
+    expect(await runCheck({ timeoutMs: 1_000 })).toMatchObject({
+      errorType: 'timeout',
+      responseBody: '{"id":1}',
+      responseFields: null,
+    })
+  })
+
   test('leaves out NUL characters, which Postgres cannot store', async () => {
     handler = (_, response) => response.end('{"a":"x\\u0000y"}\0')
     const run = await runCheck({

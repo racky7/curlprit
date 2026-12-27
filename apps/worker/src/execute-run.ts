@@ -8,6 +8,7 @@ import type { Logger } from '@curlprit/log'
 
 import { evaluateResponse } from './assertions'
 import { evaluateCheck } from './evaluate-check'
+import { readResponseFields } from './response-fields'
 import { sendRequest, type RequestResult } from './send-request'
 
 const { check, checkRun } = schema
@@ -95,12 +96,15 @@ function toRunResult(assertions: Assertion[], { durationMs, failure, response }:
     return { ...received, status: 'failed' as const, errorType, errorMessage }
   }
 
+  // From the whole body: JSON that was cut off can't be read.
+  const responseFields = readResponseFields(response.body)
   const { passed, results: assertionResults } = evaluateResponse(assertions, response)
   if (passed) {
-    // Bodies are only kept to investigate failures.
+    // Bodies are only kept to investigate failures. Those are compared with the fields of passed runs.
     return {
       ...received,
       responseBody: null,
+      responseFields,
       assertionResults,
       status: 'passed' as const,
       errorType: null,
@@ -110,6 +114,7 @@ function toRunResult(assertions: Assertion[], { durationMs, failure, response }:
   const failedCount = assertionResults.filter((result) => !result.passed).length
   return {
     ...received,
+    responseFields,
     assertionResults,
     status: 'failed' as const,
     errorType: 'assertion' as const,

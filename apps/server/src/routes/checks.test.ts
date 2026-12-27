@@ -389,7 +389,7 @@ describe('runs', () => {
     expect(body.runs.map((run: { id: string }) => run.id)).toEqual([runs[2]?.id, runs[1]?.id])
   })
 
-  test('returns one run with everything', async () => {
+  test('returns one run with its response', async () => {
     const { id: checkId } = await createCheck()
     const details = {
       responseHeaders: { 'content-type': 'text/plain' },
@@ -400,12 +400,20 @@ describe('runs', () => {
     }
     const [run] = await db
       .insert(schema.checkRun)
-      .values({ checkId, scheduledAt: DUE_AT, status: 'failed', ...details } as never)
+      .values({
+        checkId,
+        scheduledAt: DUE_AT,
+        status: 'failed',
+        responseFields: { $: ['object'] },
+        ...details,
+      } as never)
       .returning()
 
     const { status, body } = await request('GET', `/${checkId}/runs/${run?.id}`)
     expect(status).toBe(200)
     expect(body.run).toMatchObject({ id: run?.id, status: 'failed', ...details })
+    // Only the worker needs these, and there can be hundreds.
+    expect(body.run).not.toHaveProperty('responseFields')
   })
 
   test('answers 404 for a missing check or run', async () => {
