@@ -22,9 +22,6 @@ export async function executeRun(
   logger: Pick<Logger, 'info' | 'error'>,
   queue: JobQueue,
 ): Promise<void> {
-  // Stops a late worker from overwriting a run that was already closed.
-  const stillRunning = and(eq(checkRun.id, runId), eq(checkRun.status, 'running'))
-
   try {
     // Claim the run, with the current settings of its check. Only one worker can succeed.
     const [run] = await db
@@ -49,7 +46,8 @@ export async function executeRun(
     await db
       .update(checkRun)
       .set({ ...result, finishedAt: new Date() })
-      .where(stillRunning)
+      // Only if it's still running: a late worker must not overwrite a run that was already closed.
+      .where(and(eq(checkRun.id, runId), eq(checkRun.status, 'running')))
 
     const { status, durationMs, errorType } = result
     logger.info({ runId, checkId, status, durationMs, errorType }, 'run finished')
@@ -76,7 +74,7 @@ export async function executeRun(
         errorType: 'internal',
         errorMessage: 'Something went wrong in Curlprit',
       })
-      .where(stillRunning)
+      .where(and(eq(checkRun.id, runId), eq(checkRun.status, 'running')))
   }
 }
 
