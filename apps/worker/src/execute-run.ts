@@ -8,6 +8,7 @@ import type { Logger } from '@curlprit/log'
 
 import { evaluateResponse } from './assertions'
 import { evaluateCheck } from './evaluate-check'
+import type { JobQueue } from './queues'
 import { readResponseFields } from './response-fields'
 import { sendRequest, type RequestResult } from './send-request'
 
@@ -20,6 +21,7 @@ export async function executeRun(
   db: Db,
   runId: string,
   logger: Pick<Logger, 'info' | 'error'>,
+  queue: JobQueue,
 ): Promise<void> {
   // Stops a late worker from overwriting a run that was already closed.
   const stillRunning = and(eq(checkRun.id, runId), eq(checkRun.status, 'running'))
@@ -54,7 +56,7 @@ export async function executeRun(
     logger.info({ runId, checkId, status, durationMs, errorType }, 'run finished')
 
     try {
-      const change = await evaluateCheck(db, checkId, new Date())
+      const change = await evaluateCheck(db, checkId, new Date(), queue)
       if (change) {
         const { type, incidentId } = change
         logger.info({ runId, checkId, incidentId }, `incident ${type}`)

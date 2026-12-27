@@ -13,11 +13,14 @@ export type ResponseFields = Record<string, JsonType[]>
 /** A check as it was called at the time. It may have been renamed or deleted since. */
 export type NamedCheck = { id: string; name: string }
 
-/** How other checks did since the incident started. */
+/** How other checks were doing when the incident opened. */
 export type OtherChecks = {
+  /** Those whose newest run failed. Only the first 20 are named. */
   failing: NamedCheck[]
+  failingCount: number
+  /** Those that passed since the incident started. */
   passingCount: number
-  /** They may be failing too: they weren't due yet. */
+  /** Those that may be failing too: they passed before it started, or never ran. */
   notRunCount: number
 }
 

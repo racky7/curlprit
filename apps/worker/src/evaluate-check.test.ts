@@ -1,10 +1,11 @@
 import { eq } from 'drizzle-orm'
-import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterAll, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
 import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { evaluateCheck } from './evaluate-check'
+import { QUEUES, type JobQueue } from './queues'
 
 const { check, checkRun, incident } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
@@ -12,11 +13,13 @@ const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 const START = new Date('2026-01-01T10:00:00Z')
 const minute = (minutes: number) => new Date(START.getTime() + minutes * 60_000)
 const NEXT_HOUR = minute(60)
+const queue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
 
 type Status = (typeof checkRun.$inferInsert)['status']
 let checkId: string
 
 beforeEach(async () => {
+  vi.clearAllMocks()
   await db.delete(check)
   const [created] = await db
     .insert(check)
@@ -48,7 +51,7 @@ async function finishRuns(from: number, ...statuses: Status[]) {
   const changes = []
   for (const [i, status] of statuses.entries()) {
     await saveRuns(from + i, status)
-    changes.push((await evaluateCheck(db, checkId, minute(from + i + 0.5)))?.type ?? null)
+    changes.push((await evaluateCheck(db, checkId, minute(from + i + 0.5), queue))?.type ?? null)
   }
   return changes
 }
@@ -101,7 +104,7 @@ describe('opening', () => {
     let waiting: ReturnType<typeof evaluateCheck> | undefined
     await db.transaction(async (tx) => {
       await tx.select().from(check).where(eq(check.id, checkId)).for('update')
-      waiting = evaluateCheck(db, checkId, minute(2))
+      waiting = evaluateCheck(db, checkId, minute(2), queue)
       // Long enough for it to finish, if it didn't wait for the lock.
       await new Promise((resolve) => setTimeout(resolve, 200))
       await tx.insert(incident).values({ checkId, startedAt: minute(0), openedAt: minute(2) })
@@ -113,8 +116,8 @@ describe('opening', () => {
   test('a paused or deleted check is left alone', async () => {
     await saveRuns(0, 'failed', 'failed')
     await db.update(check).set({ isActive: false })
-    expect(await evaluateCheck(db, checkId, minute(2))).toBeNull()
-    expect(await evaluateCheck(db, crypto.randomUUID(), minute(2))).toBeNull()
+    expect(await evaluateCheck(db, checkId, minute(2), queue)).toBeNull()
+    expect(await evaluateCheck(db, crypto.randomUUID(), minute(2), queue)).toBeNull()
     expect(await readIncidents()).toEqual([])
   })
 })
@@ -180,5 +183,22 @@ describe('confirmation runs', () => {
     await db.update(check).set({ nextRunAt: NEXT_HOUR })
     await finishRuns(runs.length, last)
     expect((await readCheck()).nextRunAt).toEqual(NEXT_HOUR)
+  })
+})
+
+describe('evidence', () => {
+  test('is queued once, when the incident opens', async () => {
+    await finishRuns(0, 'failed', 'failed', 'failed', 'passed', 'passed')
+    const [opened] = await readIncidents()
+    expect(queue.insert.mock.calls.map(([name, jobs]) => [name, jobs])).toEqual([
+      [QUEUES.buildEvidence, [{ data: { incidentId: opened?.id } }]],
+    ])
+  })
+
+  test('that cannot be queued leaves the incident unopened, for the next run to try again', async () => {
+    queue.insert.mockRejectedValueOnce(new Error('Queue is down'))
+    await expect(finishRuns(0, 'failed', 'failed')).rejects.toThrow('Queue is down')
+    expect(await readIncidents()).toEqual([])
+    expect(await finishRuns(2, 'failed')).toEqual(['opened'])
   })
 })

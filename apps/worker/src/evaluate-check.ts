@@ -1,7 +1,10 @@
 // Opens and resolves a check's incidents, based on its latest runs.
 import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm'
+import { fromDrizzle } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
+
+import { QUEUES, type BuildEvidenceJob, type JobQueue } from './queues'
 
 const { check, checkRun, incident } = schema
 
@@ -13,8 +16,15 @@ export type IncidentChange = { type: 'opened' | 'resolved'; incidentId: string }
  * Call this after saving a run's result. Opens an incident when 2 of the last 3 runs failed, and
  * resolves it when the last 2 passed. When the latest run disagrees with the current state but isn't
  * enough to change it, the next run is moved forward to confirm it.
+ *
+ * Opening also queues a job that collects evidence, in the same transaction.
  */
-export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<IncidentChange | null> {
+export function evaluateCheck(
+  db: Db,
+  checkId: string,
+  now: Date,
+  queue: JobQueue,
+): Promise<IncidentChange | null> {
   return db.transaction(async (tx) => {
     // The lock makes runs that finish together take turns, so the last one sees every result.
     const [activeCheck] = await tx
@@ -72,6 +82,8 @@ export function evaluateCheck(db: Db, checkId: string, now: Date): Promise<Incid
           .values({ checkId, startedAt: firstFailure.scheduledAt, openedAt: now })
           .returning({ id: incident.id })
         if (!opened) throw new Error('Insert returned no incident')
+        const job = { data: { incidentId: opened.id } satisfies BuildEvidenceJob }
+        await queue.insert(QUEUES.buildEvidence, [job], { db: fromDrizzle(tx, sql) })
         return { type: 'opened', incidentId: opened.id }
       }
       if (newestFailure !== latest) return null

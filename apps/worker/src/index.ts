@@ -1,11 +1,13 @@
+import { DrizzleQueryError } from 'drizzle-orm'
 import { PgBoss } from 'pg-boss'
 
 import { createDb } from '@curlprit/db'
 import { createLogger } from '@curlprit/log'
 
+import { buildEvidence } from './build-evidence'
 import { env } from './env'
 import { executeRun } from './execute-run'
-import { QUEUES, setUpQueues, type RunCheckJob } from './queues'
+import { QUEUES, setUpQueues, type BuildEvidenceJob, type RunCheckJob } from './queues'
 import { startScheduler } from './scheduler'
 
 const logger = createLogger({ service: 'worker' })
@@ -29,9 +31,24 @@ await boss.work<RunCheckJob>(
     burstWhenBatchFull: true,
   },
   async (jobs) => {
-    for (const job of jobs) await executeRun(db, job.data.runId, logger)
+    for (const job of jobs) await executeRun(db, job.data.runId, logger, boss)
   },
 )
+
+await boss.work<BuildEvidenceJob>(QUEUES.buildEvidence, async (jobs) => {
+  for (const { data } of jobs) {
+    const { incidentId } = data
+    try {
+      const count = await buildEvidence(db, incidentId)
+      logger.info({ incidentId, count }, 'evidence built')
+    } catch (error) {
+      // Drizzle's message lists the query's values, which can include headers. pg-boss saves it too.
+      const err = error instanceof DrizzleQueryError ? error.cause : error
+      logger.error({ err, incidentId }, 'evidence failed')
+      throw err
+    }
+  }
+})
 
 const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
 

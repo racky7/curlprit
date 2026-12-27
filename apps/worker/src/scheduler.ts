@@ -1,10 +1,10 @@
 import { and, eq, inArray, lt, lte, sql } from 'drizzle-orm'
-import { fromDrizzle, type PgBoss } from 'pg-boss'
+import { fromDrizzle } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
 import type { Logger } from '@curlprit/log'
 
-import { QUEUES, type RunCheckJob } from './queues'
+import { QUEUES, type JobQueue, type RunCheckJob } from './queues'
 
 const { check, checkRun } = schema
 
@@ -12,8 +12,6 @@ const { check, checkRun } = schema
 const RUNNING_LIMIT_MS = 60_000
 /** Long enough for 100 checks to take turns in 10 slots, even if every API times out. */
 const PENDING_LIMIT_MS = 5 * 60_000
-
-type JobQueue = Pick<PgBoss, 'insert'>
 
 /**
  * Creates and queues a run for every check that is due, and returns how many. It all happens in one

@@ -18,10 +18,12 @@ import type { Assertion } from '@curlprit/db/checks'
 import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
 import { executeRun } from './execute-run'
+import type { JobQueue } from './queues'
 
 const { check, checkRun, incident } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 const logger = { info: vi.fn(), error: vi.fn() }
+const queue = { insert: vi.fn<JobQueue['insert']>(async () => null) }
 
 type Handler = (request: IncomingMessage, response: ServerResponse) => void
 let handler: Handler
@@ -85,7 +87,7 @@ async function readRun(id: string) {
 async function runCheck(overrides: Partial<typeof check.$inferInsert> = {}) {
   const { id } = await insertCheck(overrides)
   const runId = await insertRun(id)
-  await executeRun(db, runId, logger)
+  await executeRun(db, runId, logger, queue)
   return readRun(runId)
 }
 
@@ -193,13 +195,14 @@ describe('incidents', () => {
     const minutesFromNow = (Date.now() - DUE_AT.getTime()) / 60_000
     const runNext = async (minute: number, status: number) => {
       handler = (_, response) => response.writeHead(status).end()
-      await executeRun(db, await insertRun(checkId, minutesFromNow + minute), logger)
+      await executeRun(db, await insertRun(checkId, minutesFromNow + minute), logger, queue)
     }
 
     await runNext(1, 500)
     expect(await db.$count(incident)).toBe(0)
     await runNext(2, 500)
     expect(await db.select().from(incident)).toMatchObject([{ checkId, resolvedAt: null }])
+    expect(queue.insert).toHaveBeenCalledOnce()
     await runNext(3, 200)
     await runNext(4, 200)
     expect(await db.select().from(incident)).toMatchObject([{ resolvedReason: 'recovered' }])
@@ -220,7 +223,7 @@ describe('incidents', () => {
         return Reflect.get(target, key, receiver)
       },
     })
-    await executeRun(brokenDb, runId, logger)
+    await executeRun(brokenDb, runId, logger, queue)
     expect((await readRun(runId)).status).toBe('passed')
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ runId, checkId: id }),
@@ -233,7 +236,7 @@ describe('claiming', () => {
   test('two workers with the same run call the API once', async () => {
     const { id } = await insertCheck()
     const runId = await insertRun(id)
-    await Promise.all([executeRun(db, runId, logger), executeRun(db, runId, logger)])
+    await Promise.all([executeRun(db, runId, logger, queue), executeRun(db, runId, logger, queue)])
     expect(requestCount).toBe(1)
     expect((await readRun(runId)).status).toBe('passed')
   })
@@ -242,8 +245,8 @@ describe('claiming', () => {
     const { id } = await insertCheck()
     const runId = await insertRun(id)
     await db.update(checkRun).set({ status: 'error' }).where(eq(checkRun.id, runId))
-    await executeRun(db, runId, logger)
-    await executeRun(db, crypto.randomUUID(), logger)
+    await executeRun(db, runId, logger, queue)
+    await executeRun(db, crypto.randomUUID(), logger, queue)
     expect(requestCount).toBe(0)
     expect((await readRun(runId)).status).toBe('error')
     expect(logger.error).not.toHaveBeenCalled()
@@ -256,7 +259,7 @@ describe('claiming', () => {
       await db.update(checkRun).set({ status: 'error' }).where(eq(checkRun.id, runId))
       response.end('late')
     }
-    await executeRun(db, runId, logger)
+    await executeRun(db, runId, logger, queue)
     expect(await readRun(runId)).toMatchObject({ status: 'error', responseBody: null })
   })
 })
@@ -293,7 +296,7 @@ describe('a problem of ours', () => {
   test('while saving is logged without the values', async () => {
     const { id } = await insertCheck()
     const runId = await insertRun(id)
-    await executeRun(dbFailingUpdates(2), runId, logger)
+    await executeRun(dbFailingUpdates(2), runId, logger, queue)
     expect((await readRun(runId)).status).toBe('error')
     const [{ err }] = logger.error.mock.calls[0] as [{ err: Error }]
     expect(err.message).toBe('connection lost')
@@ -302,7 +305,7 @@ describe('a problem of ours', () => {
   test('throws when the run cannot be claimed or closed', async () => {
     const { id } = await insertCheck()
     const runId = await insertRun(id)
-    await expect(executeRun(dbFailingUpdates(1, 2), runId, logger)).rejects.toThrow()
+    await expect(executeRun(dbFailingUpdates(1, 2), runId, logger, queue)).rejects.toThrow()
     expect((await readRun(runId)).status).toBe('pending')
     expect(logger.error).toHaveBeenCalledOnce()
   })
