@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Card } from '@/components/ui/card'
 import { describeAssertion, formatDuration, formatTime } from '@/lib/check-format'
 import type { Incident } from '@/queries/incidents'
-import type { Evidence, OtherChecks } from '@curlprit/db/evidence'
+import type { Change, Evidence } from '@curlprit/db/evidence'
 
 /** Collecting takes seconds. After this long it has failed, or the incident is from before evidence. */
 const COLLECTING_LIMIT_MS = 2 * 60_000
@@ -103,71 +103,21 @@ function EvidenceItem({ evidence }: { evidence: Evidence }) {
         </>
       )
 
-    case 'fields': {
-      const { removed, added, retyped, omittedCount } = evidence
+    case 'fields':
       return (
         <>
           <h3>The response has different fields</h3>
-          <Changes omittedCount={omittedCount}>
-            {removed.map(({ path, types }) =>
-              // The list is still there: only its items are gone.
-              path.endsWith('[*]') ? (
-                <Change key={path} type="changed">
-                  {path.slice(0, -3)} is now empty
-                </Change>
-              ) : (
-                <Change key={path} type="removed">
-                  {path} <Muted>({types.join(' or ')})</Muted>
-                </Change>
-              ),
-            )}
-            {added.map(({ path, types }) =>
-              path.endsWith('[*]') ? (
-                <Change key={path} type="changed">
-                  {path.slice(0, -3)} is no longer empty
-                </Change>
-              ) : (
-                <Change key={path} type="added">
-                  {path} <Muted>({types.join(' or ')})</Muted>
-                </Change>
-              ),
-            )}
-            {retyped.map(({ path, before, after }) => (
-              <Change key={path} type="changed">
-                {path === '$' ? 'The body' : path} was {before.join(' or ')}, now{' '}
-                {after.join(' or ')}
-              </Change>
-            ))}
-          </Changes>
+          <Changes changes={evidence.changes} />
         </>
       )
-    }
 
-    case 'headers': {
-      const { removed, added, changed, omittedCount } = evidence
+    case 'headers':
       return (
         <>
           <h3>The response has different headers</h3>
-          <Changes omittedCount={omittedCount}>
-            {removed.map(({ name, value }) => (
-              <Change key={name} type="removed">
-                {name}: <Muted>{value}</Muted>
-              </Change>
-            ))}
-            {added.map(({ name, value }) => (
-              <Change key={name} type="added">
-                {name}: <Muted>{value}</Muted>
-              </Change>
-            ))}
-            {changed.map(({ name, before, after }) => (
-              <Change key={name} type="changed">
-                {name}: <Muted>{before}</Muted> → <Muted>{after}</Muted>
-              </Change>
-            ))}
-          </Changes>
+          <Changes changes={evidence.changes} />
         </>
       )
-    }
 
     case 'response_time': {
       const { durationMs, p50Ms, p95Ms, passCount, isSlow } = evidence
@@ -190,60 +140,47 @@ function EvidenceItem({ evidence }: { evidence: Evidence }) {
     }
 
     case 'other_checks': {
-      const { host, sameHost, otherHosts } = evidence
-      const passingCount = sameHost.passingCount + otherHosts.passingCount
-      const count = sameHost.failingCount || otherHosts.failingCount
-      const checks = count === 1 ? '1 other check' : `${count} other checks`
-      const verb = count === 1 ? 'is' : 'are'
+      const { host, checks } = evidence
+      const failing = checks.filter(({ status }) => status === 'failing')
+      const passing = checks.filter(({ status }) => status === 'passing')
+      const notRun = checks.filter(({ status }) => status === 'not_run')
+      const failingOnHost = failing.filter(({ isSameHost }) => isSameHost)
+      const counts = [
+        failing.length > 0 && `${failing.length} failing`,
+        passing.length > 0 && `${passing.length} passing`,
+        notRun.length > 0 && `${notRun.length} not run since the incident started`,
+      ].filter(Boolean)
       return (
         <>
           <h3>
-            {sameHost.failingCount > 0
-              ? `${checks} on ${host} ${verb} failing too`
-              : otherHosts.failingCount > 0
-                ? `${checks} on other hosts ${verb} failing too`
-                : passingCount > 0
+            {failingOnHost.length > 0
+              ? `Other checks on ${host} are failing too`
+              : failing.length > 0
+                ? 'Checks on other hosts are failing too'
+                : passing.length > 0
                   ? 'No other check is failing'
                   : "Your other checks hadn't run yet when this incident opened"}
           </h3>
-          <OtherChecksGroup label={`On ${host}`} checks={sameHost} />
-          <OtherChecksGroup label="On other hosts" checks={otherHosts} />
+          <p className="text-muted-foreground">Your other checks: {counts.join(', ')}</p>
+          {failing.length > 0 && (
+            <ul className="flex flex-wrap gap-x-4 gap-y-1">
+              {failing.map(({ id, name }) => (
+                <li key={id}>
+                  <Link
+                    to="/checks/$checkId"
+                    params={{ checkId: id }}
+                    className="focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3"
+                  >
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
         </>
       )
     }
   }
-}
-
-function OtherChecksGroup({ label, checks }: { label: string; checks: OtherChecks }) {
-  const { failing, failingCount, passingCount, notRunCount } = checks
-  const counts = [
-    failingCount > 0 && `${failingCount} failing`,
-    passingCount > 0 && `${passingCount} passing`,
-    notRunCount > 0 && `${notRunCount} not run since the incident started`,
-  ].filter(Boolean)
-  if (counts.length === 0) return null
-
-  return (
-    <div className="text-muted-foreground">
-      {label}: {counts.join(', ')}
-      {failing.length > 0 && (
-        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
-          {failing.map(({ id, name }) => (
-            <li key={id}>
-              <Link
-                to="/checks/$checkId"
-                params={{ checkId: id }}
-                className="text-foreground focus-visible:ring-ring/50 rounded-sm underline underline-offset-4 outline-none focus-visible:ring-3"
-              >
-                {name}
-              </Link>
-            </li>
-          ))}
-          {failingCount > failing.length && <li>and {failingCount - failing.length} more</li>}
-        </ul>
-      )}
-    </div>
-  )
 }
 
 /** Opens a run in the side panel of the page's run history. */
@@ -260,11 +197,27 @@ function RunLink({ runId, children }: { runId: string; children: ReactNode }) {
   )
 }
 
-function Changes({ omittedCount, children }: { omittedCount: number; children: ReactNode }) {
+function Changes({ changes }: { changes: Change[] }) {
   return (
     <ul className="flex flex-col gap-1.5">
-      {children}
-      {omittedCount > 0 && <li className="text-muted-foreground">and {omittedCount} more</li>}
+      {changes.map(({ name, before, after }) => {
+        const type = before === null ? 'added' : after === null ? 'removed' : 'changed'
+        const { label, icon: Icon, className } = CHANGE_TYPES[type]
+        return (
+          <li key={name} className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
+            <span className={`flex items-center gap-1.5 self-start ${className}`}>
+              <Icon className="size-4 shrink-0" aria-hidden />
+              {label}
+            </span>
+            <span className="self-center font-mono text-xs">
+              {name}:{' '}
+              <span className="text-muted-foreground">
+                {type === 'changed' ? `${before} → ${after}` : (before ?? after)}
+              </span>
+            </span>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -273,21 +226,4 @@ const CHANGE_TYPES = {
   removed: { label: 'Removed', icon: Minus, className: 'text-bad' },
   added: { label: 'Added', icon: Plus, className: 'text-ok' },
   changed: { label: 'Changed', icon: ArrowRight, className: 'text-warn' },
-}
-
-function Change({ type, children }: { type: keyof typeof CHANGE_TYPES; children: ReactNode }) {
-  const { label, icon: Icon, className } = CHANGE_TYPES[type]
-  return (
-    <li className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2">
-      <span className={`flex items-center gap-1.5 self-start ${className}`}>
-        <Icon className="size-4 shrink-0" aria-hidden />
-        {label}
-      </span>
-      <span className="self-center font-mono text-xs">{children}</span>
-    </li>
-  )
-}
-
-function Muted({ children }: { children: ReactNode }) {
-  return <span className="text-muted-foreground">{children}</span>
 }
