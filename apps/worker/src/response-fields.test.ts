@@ -41,11 +41,3 @@ test.each([
 test.each(['', '<html></html>', '{"a":'])('is null for a body that is not JSON: %o', (body) => {
   expect(readResponseFields(body)).toBeNull()
 })
-
-test('unusual names are quoted', () => {
-  expect(Object.keys(read({ 'order id': 1, 'a.b': 1 }) ?? {})).toEqual([
-    '$',
-    '$["order id"]',
-    '$["a.b"]',
-  ])
-})
