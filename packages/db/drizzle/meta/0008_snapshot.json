@@ -90,12 +90,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "response_fields": {
-          "name": "response_fields",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
         "assertion_results": {
           "name": "assertion_results",
           "type": "jsonb",

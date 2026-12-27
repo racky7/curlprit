@@ -4,7 +4,6 @@ import type { Assertion } from '@curlprit/db/checks'
 import type { Evidence } from '@curlprit/db/evidence'
 
 import { compareRuns, type FinishedRun } from './compare-runs'
-import { readResponseFields } from './response-fields'
 
 const DUE_AT = new Date('2026-01-01T10:00:00Z')
 
@@ -17,7 +16,7 @@ function run(body: unknown, overrides: Partial<FinishedRun> = {}): FinishedRun {
     errorMessage: null,
     responseStatus: 200,
     responseHeaders: {},
-    responseFields: readResponseFields(typeof body === 'string' ? body : JSON.stringify(body)),
+    responseBody: typeof body === 'string' ? body : JSON.stringify(body),
     assertionResults: [],
     ...overrides,
   }
@@ -89,7 +88,6 @@ describe('fields', () => {
   test('are removed, added or have another type', () => {
     expect(changes({ userId: 1, name: null }, { id: 1, name: 'x' })).toEqual({
       kind: 'fields',
-      isJson: true,
       removed: [{ path: '$.id', types: ['number'] }],
       added: [{ path: '$.userId', types: ['number'] }],
       retyped: [{ path: '$.name', before: ['string'], after: ['null'] }],
@@ -122,15 +120,6 @@ describe('fields', () => {
     })
   })
 
-  test('with dots and brackets in their name have the right parent', () => {
-    expect(changes({}, { 'a.b': { "c['d']": 1 } })).toMatchObject({
-      removed: [{ path: "$['a.b']" }],
-    })
-    expect(changes({ 'a.b': {} }, { 'a.b': { "c['d']": 1 } })).toMatchObject({
-      removed: [{ path: "$['a.b']['c[\\'d\\']']" }],
-    })
-  })
-
   test('of a list that is now empty are one change', () => {
     expect(changes({ items: [] }, { items: [{ id: 1, name: 'x' }] })).toMatchObject({
       removed: [{ path: '$.items[*]', types: ['object'] }],
@@ -139,20 +128,13 @@ describe('fields', () => {
     })
   })
 
-  test('are gone if the body is no longer JSON', () => {
-    expect(changes('<h1>Error</h1>', { id: 1 })).toMatchObject({ isJson: false, removed: [] })
-    // It never was.
-    expect(changes('<h1>Error</h1>', '<h1>Hi</h1>')).toBeUndefined()
+  test('that start with the same letters are not inside each other', () => {
+    expect(changes({}, { data: 1, database: 1 })?.removed).toHaveLength(2)
   })
 
-  test('are not compared if the body did not arrive, or there were too many', () => {
-    const passes = [run({ id: 1 })]
-    const timeout = failed('', { errorType: 'timeout' })
-    expect(find('fields', timeout, passes)).toBeUndefined()
-    expect(find('fields', failed({}, { responseFields: 'too_many' }), passes)).toBeUndefined()
-    expect(
-      find('fields', failed({}), [...passes, run({}, { responseFields: 'too_many' })]),
-    ).toBeUndefined()
+  test('are only compared if both bodies were JSON', () => {
+    expect(changes('<h1>Error</h1>', { id: 1 })).toBeUndefined()
+    expect(changes({ id: 1 }, '<h1>Hi</h1>')).toBeUndefined()
   })
 
   test('are cut to 20 of each', () => {

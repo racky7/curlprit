@@ -92,9 +92,9 @@ afterAll(async () => {
 })
 
 test('is numbered from 1 and saved once, however often it is built', async () => {
-  await insertRun(-1, passed({ responseFields: { $: ['object'], '$.id': ['number'] } }))
+  await insertRun(-1, passed({ responseBody: '{"id":1}' }))
   await insertRun(0, failed())
-  await insertRun(1, failed({ responseFields: { $: ['object'] } }))
+  await insertRun(1, failed({ responseBody: '{}' }))
   const incidentId = await openIncident()
 
   const results = await Promise.all([buildEvidence(db, incidentId), buildEvidence(db, incidentId)])
@@ -127,8 +127,8 @@ describe('the compared runs', () => {
   })
 
   test('go back 5 passes, so what comes and goes is not a change', async () => {
-    const withNote = { responseFields: { $: ['object' as const], '$.note': ['string' as const] } }
-    const without = { responseFields: { $: ['object' as const] } }
+    const withNote = { responseBody: '{"note":"x"}' }
+    const without = { responseBody: '{}' }
     await insertRun(-5, passed(without))
     for (const minutes of [-4, -3, -2, -1]) await insertRun(minutes, passed(withNote))
     await insertRun(1, failed(without))

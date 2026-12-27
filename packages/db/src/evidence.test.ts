@@ -5,7 +5,7 @@ import { createDb, schema } from '.'
 import type { Evidence } from './evidence'
 import { insertTestUser, testDatabaseUrl } from './test-database'
 
-const { check, checkRun, evidence, incident } = schema
+const { check, evidence, incident } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 1 })
 
 const NOW = new Date('2026-01-01T10:00:00Z')
@@ -53,11 +53,3 @@ test('deleting a check deletes its evidence', async () => {
   await db.delete(check).where(eq(check.id, checkId))
   expect(await db.$count(evidence)).toBe(0)
 })
-
-test.each([{ $: ['object' as const], '$.id': ['string' as const] }, 'too_many' as const])(
-  'a run keeps its response fields: %o',
-  async (responseFields) => {
-    await db.insert(checkRun).values({ checkId, scheduledAt: NOW, responseFields })
-    expect(await db.select().from(checkRun)).toMatchObject([{ responseFields }])
-  },
-)

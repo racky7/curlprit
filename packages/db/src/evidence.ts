@@ -4,12 +4,6 @@ import type { AssertionResult, RunErrorType } from './checks'
 
 export type JsonType = 'array' | 'boolean' | 'null' | 'number' | 'object' | 'string'
 
-/**
- * The types found at each path of a JSON body, such as `{ "$.items[*].id": ["string"] }`. The items of a
- * list share a path, so one can have several types.
- */
-export type ResponseFields = Record<string, JsonType[]>
-
 /** A check as it was called at the time. It may have been renamed or deleted since. */
 export type NamedCheck = { id: string; name: string }
 
@@ -46,8 +40,6 @@ export type Evidence =
     }
   | {
       kind: 'fields'
-      /** False if passing runs had a JSON body and this one didn't. The lists are empty then. */
-      isJson: boolean
       removed: { path: string; types: JsonType[] }[]
       added: { path: string; types: JsonType[] }[]
       retyped: { path: string; before: JsonType[]; after: JsonType[] }[]

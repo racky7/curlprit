@@ -105,7 +105,7 @@ function RunResult({ run }: { run: Run }) {
             </>
           ) : (
             <p className="text-muted-foreground">
-              {run.responseBody === '' ? 'Empty' : 'Only failed runs keep their response body.'}
+              {run.responseBody === '' ? 'Empty' : 'The body of this run was not saved.'}
             </p>
           )}
         </section>

@@ -2,7 +2,9 @@
 import { isDeepStrictEqual } from 'node:util'
 
 import type { schema } from '@curlprit/db'
-import type { Evidence, JsonType, ResponseFields } from '@curlprit/db/evidence'
+import type { Evidence } from '@curlprit/db/evidence'
+
+import { readResponseFields, type ResponseFields } from './response-fields'
 
 /** Most changes have one cause, so a longer list doesn't say more. */
 const MAX_LISTED = 20
@@ -16,7 +18,7 @@ export type FinishedRun = Pick<
   | 'errorMessage'
   | 'responseStatus'
   | 'responseHeaders'
-  | 'responseFields'
+  | 'responseBody'
   | 'assertionResults'
 >
 
@@ -56,14 +58,11 @@ export function compareRuns(failedRun: FinishedRun, passes: FinishedRun[]): Evid
     })
   }
 
-  // Any other failure means that the body didn't arrive in full.
-  if (failedRun.errorType === 'assertion') {
-    const fields = compareFields(
-      failedRun.responseFields,
-      passes.map((pass) => pass.responseFields).filter((fields) => fields !== null),
-    )
-    if (fields) evidence.push(fields)
-  }
+  const fields = compareFields(
+    failedRun.responseBody,
+    passes.map((pass) => pass.responseBody),
+  )
+  if (fields) evidence.push(fields)
   if (failedRun.responseHeaders) {
     const headers = compareHeaders(
       failedRun.responseHeaders,
@@ -75,48 +74,49 @@ export function compareRuns(failedRun: FinishedRun, passes: FinishedRun[]): Evid
 }
 
 function compareFields(
-  now: ResponseFields | 'too_many' | null,
-  before: (ResponseFields | 'too_many')[],
+  failedBody: string | null,
+  passedBodies: (string | null)[],
 ): Evidence | null {
-  // Comparing with a part of the fields would report the others as changes.
-  const passes = before.filter((fields) => fields !== 'too_many')
-  if (now === 'too_many' || passes.length === 0 || passes.length < before.length) return null
-  if (now === null) {
-    return { kind: 'fields', isJson: false, removed: [], added: [], retyped: [], omittedCount: 0 }
-  }
+  // Bodies that aren't JSON, or were cut because they are too long, can't be compared.
+  const now = readResponseFields(failedBody ?? '')
+  const passes = passedBodies
+    .map((body) => readResponseFields(body ?? ''))
+    .filter((fields) => fields !== null)
+  if (!now || passes.length === 0) return null
 
-  const typesBefore = new Map<string, JsonType[]>()
+  /** Every type that a passed run had at each path. */
+  const before: ResponseFields = {}
   for (const fields of passes) {
     for (const [path, types] of Object.entries(fields)) {
-      typesBefore.set(path, [...new Set([...(typesBefore.get(path) ?? []), ...types])].sort())
+      before[path] = [...new Set([...(before[path] ?? []), ...types])]
     }
   }
-  /** Whether the object or list around a path is still one. If not, that is the change to report. */
-  const hasContainer = (path: string, typesAt: (path: string) => JsonType[] | undefined) => {
-    const parent = path.replace(/(\.\w+|\[\*\]|\['(?:[^'\\]|\\[^])*'\])$/, '')
-    return typesAt(parent)?.includes(path.endsWith('[*]') ? 'array' : 'object')
-  }
 
-  const removed = [...typesBefore]
-    .filter(([path]) => !(path in now) && passes.every((fields) => path in fields))
-    .filter(([path]) => hasContainer(path, (parent) => now[parent]))
+  const allRemoved = Object.entries(before)
+    .filter(([path]) => !now[path] && passes.every((fields) => fields[path]))
     .map(([path, types]) => ({ path, types }))
-  const added = Object.entries(now)
-    .filter(([path]) => !typesBefore.has(path))
-    .filter(([path]) => hasContainer(path, (parent) => typesBefore.get(parent)))
+  const allAdded = Object.entries(now)
+    .filter(([path]) => !before[path])
     .map(([path, types]) => ({ path, types }))
-  const retyped = Object.entries(now).flatMap(([path, after]) => {
-    const earlier = typesBefore.get(path)
+  const allRetyped = Object.entries(now).flatMap(([path, after]) => {
+    const earlier = before[path]
     return earlier && after.some((type) => !earlier.includes(type))
       ? [{ path, before: earlier, after }]
       : []
   })
 
+  // If `$.data` is gone, so is `$.data.id`. Only the first one is worth reporting.
+  const changedPaths = [...allRemoved, ...allAdded, ...allRetyped].map(({ path }) => path)
+  const isTopmost = ({ path }: { path: string }) =>
+    !changedPaths.some((other) => path.startsWith(`${other}.`) || path.startsWith(`${other}[`))
+  const removed = allRemoved.filter(isTopmost)
+  const added = allAdded.filter(isTopmost)
+  const retyped = allRetyped.filter(isTopmost)
+
   const lists = [removed, added, retyped]
   if (lists.every((list) => list.length === 0)) return null
   return {
     kind: 'fields',
-    isJson: true,
     removed: removed.slice(0, MAX_LISTED),
     added: added.slice(0, MAX_LISTED),
     retyped: retyped.slice(0, MAX_LISTED),
