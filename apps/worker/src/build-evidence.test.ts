@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
+import type { Assertion } from '@curlprit/db/checks'
 import type { Evidence } from '@curlprit/db/evidence'
 import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 
@@ -132,6 +133,116 @@ describe('the compared runs', () => {
     for (const minutes of [-4, -3, -2, -1]) await insertRun(minutes, passed(withNote))
     await insertRun(1, failed(without))
     expect(await buildOne('fields')).toBeUndefined()
+  })
+})
+
+test('a check that never passed has nothing to compare with', async () => {
+  await insertRun(1, failed({ responseBody: '{"id":1}', responseHeaders: { a: '1' } }))
+  expect(await build()).toMatchObject([{ kind: 'outcome', lastPass: null }])
+})
+
+test('failed assertions have their value now and when the check last passed', async () => {
+  const idIs = (value: number): Assertion => ({
+    source: 'json',
+    path: '$.id',
+    operator: 'equals',
+    value,
+  })
+  const failure = { assertion: idIs(5), passed: false, actual: '7', error: null }
+  const isNew = { ...failure, assertion: idIs(6) }
+  const success = { ...failure, passed: true }
+  await insertRun(-1, passed({ assertionResults: [{ ...success, actual: '5' }] }))
+  await insertRun(1, failed({ assertionResults: [failure, isNew, success] }))
+  expect(await buildOne('assertions')).toEqual({
+    kind: 'assertions',
+    failed: [
+      { assertion: idIs(5), actual: '7', error: null, previous: '5' },
+      { assertion: idIs(6), actual: '7', error: null, previous: null },
+    ],
+  })
+})
+
+/** Builds the evidence of a new check that passed with `passes`, newest first, and then failed. */
+async function buildChanges(kind: 'fields' | 'headers', failure: NewRun, passes: NewRun[]) {
+  checkId = await insertCheck()
+  for (const [index, pass] of passes.entries()) await insertRun(-1 - index, passed(pass))
+  await insertRun(1, failed(failure))
+  return (await buildOne(kind))?.changes ?? []
+}
+
+describe('headers', () => {
+  const changes = (now: Record<string, string>, ...passes: Record<string, string>[]) =>
+    buildChanges(
+      'headers',
+      { responseHeaders: now },
+      passes.map((responseHeaders) => ({ responseHeaders })),
+    )
+
+  test('are changed, removed or added', async () => {
+    const before = { via: 'cdn', server: 'nginx', 'x-version': '1' }
+    const now = { via: 'cdn', 'x-version': '2', 'retry-after': '30' }
+    expect(await changes(now, before, before)).toEqual([
+      { name: 'server', before: 'nginx', after: null },
+      { name: 'x-version', before: '1', after: '2' },
+      { name: 'retry-after', before: null, after: '30' },
+    ])
+  })
+
+  test('that differ between passes, or are only sometimes there, are not a change', async () => {
+    const passes: Record<string, string>[] = [{ date: '10:00' }, { date: '10:01', age: '5' }]
+    expect(await changes({ date: '10:02' }, ...passes)).toEqual([])
+    expect(await changes({ date: '10:02', age: '9' }, ...passes)).toEqual([])
+  })
+
+  test('need 2 passes, as one cannot show what stays the same', async () => {
+    expect(await changes({ date: '10:01' }, { date: '10:00' })).toEqual([])
+  })
+})
+
+describe('fields', () => {
+  /** After two passes that got `before` back. */
+  const changes = (now: unknown, before: unknown, alsoBefore = before) =>
+    buildChanges(
+      'fields',
+      { responseBody: JSON.stringify(now) },
+      [before, alsoBefore].map((body) => ({ responseBody: JSON.stringify(body) })),
+    )
+
+  test('are removed, added or have another type, whatever their value', async () => {
+    const before = { id: 1, name: 'x', age: 5 }
+    expect(await changes({ userId: 1, name: null, age: 6 }, before)).toEqual([
+      { name: '$.id', before: 'number', after: null },
+      { name: '$.name', before: 'string', after: 'null' },
+      { name: '$.userId', before: null, after: 'number' },
+    ])
+  })
+
+  test('that come and go between passes are not a change', async () => {
+    expect(await changes({ id: 1 }, { id: 1 }, { id: 1, note: 'x' })).toEqual([])
+    expect(await changes({ id: null }, { id: null }, { id: 1 })).toEqual([])
+  })
+
+  test('are only named at the top of what changed', async () => {
+    const nested = { data: { user: { id: 1 } }, database: 1 }
+    expect(await changes({}, nested)).toMatchObject([{ name: '$.data' }, { name: '$.database' }])
+    expect(await changes([1], nested)).toEqual([{ name: '$', before: 'object', after: 'array' }])
+  })
+
+  test('of the items in a list are one field, with every type they have', async () => {
+    const before = { items: [{ id: 1 }, { id: null }] }
+    expect(await changes({ items: [{ id: 'x' }] }, before)).toEqual([
+      { name: '$.items[*].id', before: 'null or number', after: 'string' },
+    ])
+    expect(await changes({ items: [] }, before)).toEqual([
+      { name: '$.items[*]', before: 'object', after: null },
+    ])
+  })
+
+  test('are not compared if a body is not JSON', async () => {
+    const json = { responseBody: '{"id":1}' }
+    const html = { responseBody: '<h1>Error</h1>' }
+    expect(await buildChanges('fields', html, [json, json])).toEqual([])
+    expect(await buildChanges('fields', json, [html, html])).toEqual([])
   })
 })
 
