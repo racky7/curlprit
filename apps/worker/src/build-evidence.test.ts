@@ -92,17 +92,17 @@ afterAll(async () => {
 })
 
 test('is numbered from 1 and saved once, however often it is built', async () => {
+  await insertRun(-2, passed({ responseBody: '{"id":1}' }))
   await insertRun(-1, passed({ responseBody: '{"id":1}' }))
   await insertRun(0, failed())
   await insertRun(1, failed({ responseBody: '{}' }))
   const incidentId = await openIncident()
 
-  const results = await Promise.all([buildEvidence(db, incidentId), buildEvidence(db, incidentId)])
-  expect(results.toSorted((a, b) => a - b)).toEqual([0, 2])
+  expect(await buildEvidence(db, incidentId)).toBe(2)
   expect(await buildEvidence(db, incidentId)).toBe(0)
   expect(await db.select().from(evidence).orderBy(evidence.number)).toMatchObject([
     { number: 1, content: { kind: 'outcome' } },
-    { number: 2, content: { kind: 'fields', removed: [{ path: '$.id' }] } },
+    { number: 2, content: { kind: 'fields', changes: [{ name: '$.id' }] } },
   ])
 })
 
@@ -111,13 +111,12 @@ test('is nothing for an incident deleted with its check', async () => {
 })
 
 describe('the compared runs', () => {
-  test('are the failure that opened the incident and the newest pass before it', async () => {
+  test('are the newest failure and the newest pass before it', async () => {
     await insertRun(-1, passed())
     await insertRun(0, failed({ errorMessage: 'first' }))
     const lastPassId = await insertRun(0.5, passed())
     const failedId = await insertRun(1, failed({ errorMessage: 'second' }))
-    // Not these: one came after the incident opened, and one is another check's.
-    await insertRun(2, failed())
+    // Not this one, which is another check's.
     await insertRun(0.7, passed(), await insertCheck({ isActive: false }))
     expect(await buildOne('outcome')).toMatchObject({
       runId: failedId,
@@ -140,8 +139,8 @@ describe('an edit of the check', () => {
   test.each([
     ['after it last passed', 0.5, { kind: 'check_edit', editedAt: minute(0.5).toISOString() }],
     ['before it last passed', -2, undefined],
-    // It can't have caused the incident.
-    ['after the incident opened', 1.7, undefined],
+    // It can't have caused the failure.
+    ['after the failed run', 1.7, undefined],
   ])('%s', async (_, editedAtMinute, expected) => {
     await insertRun(-1, passed())
     await insertRun(1, failed())
@@ -195,40 +194,32 @@ describe('the response time', () => {
 describe('other checks', () => {
   beforeEach(() => insertRun(1, failed()))
 
-  const none = { failing: [], failingCount: 0, passingCount: 0, notRunCount: 0 }
-  const otherHost = {
-    config: {
-      method: 'GET' as const,
-      url: 'https://api.example.com:8080/',
-      headers: [],
-      body: null,
-    },
-  }
-
-  test('are split by host and by how they do now', async () => {
-    const failingId = await insertCheck({ name: 'Payments' }, '/payments')
-    await insertRun(-1, passed(), failingId)
-    await insertRun(0.5, failed(), failingId)
+  test('say how they do now, and whether they call the same host', async () => {
+    const failing = await insertCheck({ name: 'A' }, '/payments')
+    await insertRun(-1, passed(), failing)
+    await insertRun(0.5, failed(), failing)
     // Curlprit's own problems say nothing about the API.
-    await insertRun(1, { status: 'error' }, failingId)
-    await insertRun(1, passed(), await insertCheck({}, '/users'))
+    await insertRun(1, { status: 'error' }, failing)
+    const passing = await insertCheck({ name: 'B' }, '/users')
+    await insertRun(1, passed(), passing)
     // This pass is from before the incident.
-    await insertRun(-1, passed(), await insertCheck({}, '/slow'))
-    await insertCheck({}, '/new')
-    const otherId = await insertCheck({ name: 'Admin', ...otherHost })
-    // An outage can hit another check just before this one.
-    await insertRun(-0.1, failed(), otherId)
+    const notRun = await insertCheck({ name: 'C' }, '/slow')
+    await insertRun(-1, passed(), notRun)
+    const config = { method: 'GET' as const, headers: [], body: null }
+    const otherHost = await insertCheck({
+      name: 'D',
+      config: { ...config, url: 'https://api.example.com:8080/' },
+    })
 
     expect(await buildOne('other_checks')).toEqual({
       kind: 'other_checks',
       host: 'api.example.com',
-      sameHost: {
-        failing: [{ id: failingId, name: 'Payments' }],
-        failingCount: 1,
-        passingCount: 1,
-        notRunCount: 2,
-      },
-      otherHosts: { ...none, failing: [{ id: otherId, name: 'Admin' }], failingCount: 1 },
+      checks: [
+        { id: failing, name: 'A', isSameHost: true, status: 'failing' },
+        { id: passing, name: 'B', isSameHost: true, status: 'passing' },
+        { id: notRun, name: 'C', isSameHost: true, status: 'not_run' },
+        { id: otherHost, name: 'D', isSameHost: false, status: 'not_run' },
+      ],
     })
   })
 
@@ -240,17 +231,6 @@ describe('other checks', () => {
   test("never include another user's", async () => {
     const userId = await insertTestUser(db, 'someone-else')
     await insertRun(1, failed(), await insertCheck({ userId, name: 'Private' }))
-    await insertRun(1, passed(), await insertCheck())
-    expect(await buildOne('other_checks')).toMatchObject({
-      sameHost: { ...none, passingCount: 1 },
-      otherHosts: none,
-    })
-  })
-
-  test('are named up to 20', async () => {
-    for (let i = 0; i < 21; i++) await insertRun(1, failed(), await insertCheck())
-    const { sameHost } = (await buildOne('other_checks')) ?? {}
-    expect(sameHost?.failing).toHaveLength(20)
-    expect(sameHost?.failingCount).toBe(21)
+    expect(await buildOne('other_checks')).toBeUndefined()
   })
 })

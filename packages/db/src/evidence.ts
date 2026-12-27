@@ -2,21 +2,8 @@
 // Keep this file free of database imports: the client uses it too, through `@curlprit/db/evidence`.
 import type { AssertionResult, RunErrorType } from './checks'
 
-export type JsonType = 'array' | 'boolean' | 'null' | 'number' | 'object' | 'string'
-
-/** A check as it was called at the time. It may have been renamed or deleted since. */
-export type NamedCheck = { id: string; name: string }
-
-/** How other checks were doing when the incident opened. */
-export type OtherChecks = {
-  /** Those whose newest run failed. Only the first 20 are named. */
-  failing: NamedCheck[]
-  failingCount: number
-  /** Those that passed since the incident started. */
-  passingCount: number
-  /** Those that may be failing too: they passed before it started, or never ran. */
-  notRunCount: number
-}
+/** One difference between the passed runs and the failed run. Null means that it wasn't there. */
+export type Change = { name: string; before: string | null; after: string | null }
 
 /** One fact about an incident. Times are ISO strings. */
 export type Evidence =
@@ -38,28 +25,27 @@ export type Evidence =
         previous: string | null
       })[]
     }
-  | {
-      kind: 'fields'
-      removed: { path: string; types: JsonType[] }[]
-      added: { path: string; types: JsonType[] }[]
-      retyped: { path: string; before: JsonType[]; after: JsonType[] }[]
-      /** Changes left out to keep the lists short. */
-      omittedCount: number
-    }
-  | {
-      kind: 'headers'
-      removed: { name: string; value: string }[]
-      added: { name: string; value: string }[]
-      changed: { name: string; before: string; after: string }[]
-      omittedCount: number
-    }
+  /** Fields by their path, such as `$.items[*].id`, with their type. */
+  | { kind: 'fields'; changes: Change[] }
+  | { kind: 'headers'; changes: Change[] }
   | {
       kind: 'response_time'
       durationMs: number
-      /** Of the passed runs in the 24 hours before the incident. */
+      /** Of the passed runs in the 24 hours before. */
       p50Ms: number
       p95Ms: number
       passCount: number
       isSlow: boolean
     }
-  | { kind: 'other_checks'; host: string; sameHost: OtherChecks; otherHosts: OtherChecks }
+  /** The user's other active checks, as they were called and doing when the incident opened. */
+  | {
+      kind: 'other_checks'
+      host: string
+      checks: {
+        id: string
+        name: string
+        isSameHost: boolean
+        /** `not_run` means not since the incident started, so it may be failing too. */
+        status: 'failing' | 'passing' | 'not_run'
+      }[]
+    }

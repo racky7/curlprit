@@ -7,35 +7,35 @@ const read = (value: unknown) => readResponseFields(JSON.stringify(value))
 test('holds the type at every path, without values', () => {
   const body = { id: 5, name: 'Secret', active: true, deletedAt: null, owner: { email: 'a@b.c' } }
   expect(read(body)).toEqual({
-    $: ['object'],
-    '$.id': ['number'],
-    '$.name': ['string'],
-    '$.active': ['boolean'],
-    '$.deletedAt': ['null'],
-    '$.owner': ['object'],
-    '$.owner.email': ['string'],
+    $: 'object',
+    '$.id': 'number',
+    '$.name': 'string',
+    '$.active': 'boolean',
+    '$.deletedAt': 'null',
+    '$.owner': 'object',
+    '$.owner.email': 'string',
   })
 })
 
 test('the items of a list share their paths', () => {
   expect(read({ items: [{ id: 1 }, { id: 'x', tag: null }, 3] })).toEqual({
-    $: ['object'],
-    '$.items': ['array'],
-    '$.items[*]': ['object', 'number'],
-    '$.items[*].id': ['number', 'string'],
-    '$.items[*].tag': ['null'],
+    $: 'object',
+    '$.items': 'array',
+    '$.items[*]': 'number or object',
+    '$.items[*].id': 'number or string',
+    '$.items[*].tag': 'null',
   })
 })
 
 test('an empty list has no items', () => {
-  expect(read([])).toEqual({ $: ['array'] })
+  expect(read([])).toEqual({ $: 'array' })
 })
 
 test.each([
-  ['"text"', ['string']],
-  ['null', ['null']],
-])('a body can be a single value: %s', (body, types) => {
-  expect(readResponseFields(body)).toEqual({ $: types })
+  ['"text"', 'string'],
+  ['null', 'null'],
+])('a body can be a single value: %s', (body, type) => {
+  expect(readResponseFields(body)).toEqual({ $: type })
 })
 
 test.each(['', '<html></html>', '{"a":'])('is null for a body that is not JSON: %o', (body) => {
