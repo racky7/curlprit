@@ -42,6 +42,8 @@ test('describes the check and when it first failed, without credentials or run I
   expect(prompt).toContain('2026-01-01T09:59:00.000Z')
   expect(prompt).not.toContain('SECRET')
   expect(prompt).not.toContain('run-id')
+  // The reader's AI doesn't know Curlprit, and may take it for the API's name.
+  expect(prompt).not.toMatch(/curlprit/i)
 })
 
 test('shows the values of known headers only', () => {
