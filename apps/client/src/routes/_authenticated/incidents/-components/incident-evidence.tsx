@@ -4,8 +4,11 @@ import type { ReactNode } from 'react'
 
 import { Card } from '@/components/ui/card'
 import { describeAssertion, formatDuration, formatTime } from '@/lib/check-format'
+import { buildIncidentPrompt } from '@/lib/incident-prompt'
 import type { Incident } from '@/queries/incidents'
 import type { Change, Evidence } from '@curlprit/db/evidence'
+
+import AskAiMenu from './ask-ai-menu'
 
 /** Collecting takes seconds. After this long it has failed, or the incident is from before evidence. */
 const COLLECTING_LIMIT_MS = 2 * 60_000
@@ -22,7 +25,10 @@ export default function IncidentEvidence({ incident, now }: IncidentEvidenceProp
 
   return (
     <Card className="gap-4 p-6">
-      <h2>Evidence</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>Evidence</h2>
+        {evidence.length > 0 && <AskAiMenu prompt={buildIncidentPrompt(incident)} />}
+      </div>
       {evidence.length > 0 ? (
         <ol className="divide-border flex flex-col divide-y">
           {evidence.map(({ number, content }) => (
@@ -51,7 +57,7 @@ function EvidenceItem({ evidence }: { evidence: Evidence }) {
         errorType !== 'assertion' || !lastPass
           ? errorMessage
           : lastPass.status === status
-            ? `The status is still ${status}`
+            ? `The status didn't change: ${status} before and during the failure`
             : `The status changed from ${lastPass.status} to ${status}`
       return (
         <>
