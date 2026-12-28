@@ -10,7 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { parseTheme } from '@/lib/theme'
 
-const themeOptions = [
+export const themeOptions = [
   { value: 'light', label: 'Light', icon: Sun },
   { value: 'dark', label: 'Dark', icon: Moon },
   { value: 'system', label: 'System', icon: Monitor },
