@@ -1,6 +1,7 @@
 import { Link, useLocation } from '@tanstack/react-router'
 
 import { LogoMark, Wordmark } from '@/components/logo'
+import { Kbd, MOD_KEY } from '@/components/ui/kbd'
 import {
   Sidebar,
   SidebarContent,
@@ -14,6 +15,7 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from '@/components/ui/sidebar'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Session } from '@/lib/auth-client'
 
 import { footerNavItems, isNavActive, navItems, type NavItem } from '../nav'
@@ -51,7 +53,19 @@ export default function AppSidebar({ user }: AppSidebarProps) {
           <LogoMark className="text-foreground size-6" />
           <Wordmark className="text-foreground text-lg" />
         </Link>
-        <SidebarTrigger className="text-muted-foreground max-md:hidden" />
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <SidebarTrigger
+                className="text-muted-foreground max-md:hidden"
+                aria-keyshortcuts="Meta+B Control+B"
+              />
+            }
+          />
+          <TooltipContent side="right">
+            Toggle sidebar <Kbd>{MOD_KEY} B</Kbd>
+          </TooltipContent>
+        </Tooltip>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
