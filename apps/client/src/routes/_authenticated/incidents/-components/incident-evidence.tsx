@@ -1,9 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Minus, Plus } from 'lucide-react'
+import { ArrowRight, Copy, Minus, Plus } from 'lucide-react'
 import type { ReactNode } from 'react'
 
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { toast } from '@/components/ui/toast'
 import { describeAssertion, formatDuration, formatTime } from '@/lib/check-format'
+import { buildIncidentPrompt } from '@/lib/incident-prompt'
 import type { Incident } from '@/queries/incidents'
 import type { Change, Evidence } from '@curlprit/db/evidence'
 
@@ -20,9 +23,30 @@ type IncidentEvidenceProps = {
 export default function IncidentEvidence({ incident, now }: IncidentEvidenceProps) {
   const { evidence, openedAt } = incident
 
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(buildIncidentPrompt(incident))
+      toast.add({
+        type: 'success',
+        title: 'Prompt copied',
+        description: 'Paste it into Cursor, Claude or another AI',
+      })
+    } catch {
+      toast.add({ type: 'error', title: "Couldn't copy the prompt" })
+    }
+  }
+
   return (
     <Card className="gap-4 p-6">
-      <h2>Evidence</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>Evidence</h2>
+        {evidence.length > 0 && (
+          <Button variant="outline" size="sm" onClick={copyPrompt}>
+            <Copy aria-hidden />
+            Copy prompt
+          </Button>
+        )}
+      </div>
       {evidence.length > 0 ? (
         <ol className="divide-border flex flex-col divide-y">
           {evidence.map(({ number, content }) => (

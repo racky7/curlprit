@@ -31,6 +31,9 @@ A check opens an incident when 2 of its last 3 runs fail. Curlprit then compares
 and response times, a recent edit of the check, and whether other checks fail too. To compare them, every run
 keeps the first 16 KB of its response body.
 
+**Copy prompt** copies the evidence, without response bodies, so you can ask your own AI why the check failed. An AI
+that can see your code can also look for the change that caused it.
+
 ## Commands
 
 | Command               | What it does                                          |
