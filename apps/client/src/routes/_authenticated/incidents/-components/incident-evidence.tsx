@@ -57,7 +57,7 @@ function EvidenceItem({ evidence }: { evidence: Evidence }) {
         errorType !== 'assertion' || !lastPass
           ? errorMessage
           : lastPass.status === status
-            ? `The status is still ${status}`
+            ? `The status didn't change: ${status} before and during the failure`
             : `The status changed from ${lastPass.status} to ${status}`
       return (
         <>
