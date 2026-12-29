@@ -64,6 +64,13 @@
       "when": 1798359506927,
       "tag": "0008_evidence",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798569731059,
+      "tag": "0009_slack_channel",
+      "breakpoints": true
     }
   ]
 }

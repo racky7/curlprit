@@ -8,6 +8,7 @@
     "./checks": "./src/checks.ts",
     "./evidence": "./src/evidence.ts",
     "./schema": "./src/schema/index.ts",
+    "./slack": "./src/slack.ts",
     "./test-database": "./src/test-database.ts"
   },
   "scripts": {
