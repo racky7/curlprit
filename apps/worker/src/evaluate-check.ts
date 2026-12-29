@@ -4,20 +4,23 @@ import { fromDrizzle } from 'pg-boss'
 
 import { schema, type Db } from '@curlprit/db'
 
-import { QUEUES, type BuildEvidenceJob, type JobQueue } from './queues'
+import { QUEUES, type BuildEvidenceJob, type JobQueue, type NotifySlackJob } from './queues'
 
-const { check, checkRun, incident } = schema
+const { check, checkRun, incident, slackChannel } = schema
 
 const CONFIRM_AFTER_MS = 30_000
 
 export type IncidentChange = { type: 'opened' | 'resolved'; incidentId: string }
+
+type Transaction = Parameters<Parameters<Db['transaction']>[0]>[0]
 
 /**
  * Call this after saving a run's result. Opens an incident when 2 of the last 3 runs failed, and
  * resolves it when the last 2 passed. When the latest run disagrees with the current state but isn't
  * enough to change it, the next run is moved forward to confirm it.
  *
- * Opening also queues a job that collects evidence, in the same transaction.
+ * Opening also queues a job that collects evidence, and both queue the owner's Slack alerts. That is in
+ * the same transaction, so an incident can't be saved without them.
  */
 export function evaluateCheck(
   db: Db,
@@ -28,7 +31,7 @@ export function evaluateCheck(
   return db.transaction(async (tx) => {
     // The lock makes runs that finish together take turns, so the last one sees every result.
     const [activeCheck] = await tx
-      .select({ id: check.id })
+      .select({ userId: check.userId })
       .from(check)
       .where(and(eq(check.id, checkId), eq(check.isActive, true)))
       .for('update')
@@ -71,6 +74,7 @@ export function evaluateCheck(
             resolvedReason: 'recovered',
           })
           .where(eq(incident.id, lastIncident.id))
+        await queueSlackAlerts(tx, queue, activeCheck.userId, lastIncident.id, 'recovered')
         return { type: 'resolved', incidentId: lastIncident.id }
       }
     } else {
@@ -84,6 +88,7 @@ export function evaluateCheck(
         if (!opened) throw new Error('Insert returned no incident')
         const job = { data: { incidentId: opened.id } satisfies BuildEvidenceJob }
         await queue.insert(QUEUES.buildEvidence, [job], { db: fromDrizzle(tx, sql) })
+        await queueSlackAlerts(tx, queue, activeCheck.userId, opened.id, 'opened')
         return { type: 'opened', incidentId: opened.id }
       }
       if (newestFailure !== latest) return null
@@ -101,4 +106,23 @@ export function evaluateCheck(
       .where(eq(check.id, checkId))
     return null
   })
+}
+
+/** One job for each of the user's channels. */
+async function queueSlackAlerts(
+  tx: Transaction,
+  queue: JobQueue,
+  userId: string,
+  incidentId: string,
+  event: NotifySlackJob['event'],
+): Promise<void> {
+  const channels = await tx
+    .select({ id: slackChannel.id })
+    .from(slackChannel)
+    .where(eq(slackChannel.userId, userId))
+  if (channels.length === 0) return
+  const jobs = channels.map(({ id }) => ({
+    data: { channelId: id, incidentId, event } satisfies NotifySlackJob,
+  }))
+  await queue.insert(QUEUES.notifySlack, jobs, { db: fromDrizzle(tx, sql) })
 }
