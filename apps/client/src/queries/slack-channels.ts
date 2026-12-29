@@ -1,0 +1,33 @@
+import { queryOptions } from '@tanstack/react-query'
+
+import { apiClient, getDataOrThrow } from '@/lib/api'
+import { queryClient } from '@/lib/query'
+import type { CreateSlackChannel } from '@curlprit/db/slack'
+
+const SLACK_CHANNELS_QUERY_KEY = ['slack-channels'] as const
+
+const slackChannelsApi = apiClient.api['slack-channels']
+
+/** A channel as the API returns it, without its webhook URL. */
+export type SlackChannel = Awaited<ReturnType<typeof fetchSlackChannels>>[number]
+
+export function slackChannelsQueryOptions() {
+  return queryOptions({ queryKey: SLACK_CHANNELS_QUERY_KEY, queryFn: fetchSlackChannels })
+}
+
+/** Every channel, oldest first. */
+async function fetchSlackChannels() {
+  const { channels } = await getDataOrThrow(slackChannelsApi.$get())
+  return channels
+}
+
+/** The server posts a test message first, and saves nothing if Slack refuses it. */
+export async function createSlackChannel(input: CreateSlackChannel) {
+  await getDataOrThrow(slackChannelsApi.$post({ json: input }))
+  await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
+}
+
+export async function deleteSlackChannel(id: string) {
+  await getDataOrThrow(slackChannelsApi[':id'].$delete({ param: { id } }))
+  await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
+}
