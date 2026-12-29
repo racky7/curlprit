@@ -34,6 +34,13 @@ keeps the first 16 KB of its response body.
 **Ask your AI** opens Cursor or Claude with the evidence as a prompt, or copies it for any other AI. Response bodies are
 left out. An AI that can see your code can also look for the change that caused the failure.
 
+## Slack alerts
+
+Under **Settings → Integrations**, paste a Slack
+[incoming webhook URL](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks). Curlprit posts a
+test message, then tells that channel when a check starts failing and when it recovers. Messages leave out query
+strings, headers, response bodies and the values of JSON assertions.
+
 ## Commands
 
 | Command               | What it does                                          |
