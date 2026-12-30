@@ -36,10 +36,10 @@ left out. An AI that can see your code can also look for the change that caused 
 
 ## Slack alerts
 
-Under **Settings → Integrations**, paste a Slack
-[incoming webhook URL](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks). Curlprit posts a
-test message, then tells that channel when a check starts failing and when it recovers. Messages leave out query
-strings, headers, response bodies and the values of JSON assertions.
+On the **Notifications** page, add a Slack
+[incoming webhook URL](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks). **Send test** checks
+that it works. Curlprit then tells that channel when a check starts failing and when it recovers. Messages leave out
+query strings, headers, response bodies and the values of JSON assertions.
 
 ## Commands
 

@@ -14,10 +14,11 @@ connect Slack without help, and Curlprit has to be safe when strangers do so.
   opens and when it recovers.
 - **Only `https://hooks.slack.com/services/…` is accepted.** Otherwise a user could make Curlprit call any
   address, including its own private network.
-- **Adding a channel posts a test message first**, so a wrong URL is found then and not during an outage.
+- **A test button checks a URL**, before or after saving it. Saving doesn't post anything by itself, so a wrong
+  URL can be saved.
 - **Alerts are queued in the incident's transaction**, so an incident is never saved without them.
 - **Each channel has its own job.** If one channel fails, only that one is tried again: 8 times, over 20 to 40
-  minutes. Settings shows the latest error.
+  minutes. The Notifications page shows the latest error.
 
 A Slack app with a bot token was the alternative. It can reply in a thread and list channels, but it needs
 more setup in Slack, more code and a much more powerful secret.
