@@ -1,0 +1,16 @@
+{
+  "name": "@curlprit/notifications",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./slack": "./src/slack.ts"
+  },
+  "scripts": {
+    "check": "vp check"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7"
+  }
+}

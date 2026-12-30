@@ -6,6 +6,8 @@ const envSchema = z.object({
   SCHEDULER_TICK_SECONDS: z.coerce.number().positive().default(5),
   /** How many runs this worker executes at once. */
   RUN_CONCURRENCY: z.coerce.number().int().positive().default(10),
+  /** Where the web app runs, for the links in Slack messages. */
+  WEB_ORIGIN: z.url().default('http://localhost:5190'),
 })
 
 export type Env = z.infer<typeof envSchema>

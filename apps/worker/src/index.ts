@@ -7,8 +7,15 @@ import { createLogger } from '@curlprit/log'
 import { buildEvidence } from './build-evidence'
 import { env } from './env'
 import { executeRun } from './execute-run'
-import { QUEUES, setUpQueues, type BuildEvidenceJob, type RunCheckJob } from './queues'
+import {
+  QUEUES,
+  setUpQueues,
+  type BuildEvidenceJob,
+  type NotifySlackJob,
+  type RunCheckJob,
+} from './queues'
 import { startScheduler } from './scheduler'
+import { sendSlackAlert } from './send-slack-alert'
 
 const logger = createLogger({ service: 'worker' })
 const { db, close: closeDatabase } = createDb(env.DATABASE_URL, {
@@ -54,6 +61,19 @@ await boss.work<BuildEvidenceJob>(
     }
   },
 )
+
+await boss.work<NotifySlackJob>(QUEUES.notifySlack, { burstWhenBatchFull: true }, async (jobs) => {
+  for (const { data } of jobs) {
+    try {
+      await sendSlackAlert(db, data, env.WEB_ORIGIN)
+      logger.info(data, 'slack alert sent')
+    } catch (error) {
+      const err = error instanceof DrizzleQueryError ? error.cause : error
+      logger.error({ err, ...data }, 'slack alert failed')
+      throw err
+    }
+  }
+})
 
 const scheduler = startScheduler(db, boss, { tickSeconds: env.SCHEDULER_TICK_SECONDS, logger })
 

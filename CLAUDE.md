@@ -11,6 +11,7 @@ Bun workspaces + Vite+ (`vp`: dev, check, test; oxlint + oxfmt). React + shadcn/
 TanStack Router (file-based, `src/routes`) + TanStack Query (`src/queries`) + TanStack Form with Zod (`src/components/form`) (`apps/client`; see `adr/0001`, `adr/0002`), Hono on Bun (`apps/server`), Better Auth (email/password, anyone can sign up),
 Postgres + Drizzle (`packages/db`), pg-boss (`apps/worker`). Logging via `@curlprit/log`, a pino wrapper (no `console`):
 `logger.info({ runId }, 'message')`, errors as `{ err }`.
+Messages to Slack go through `@curlprit/notifications`, one file per provider.
 Not decided yet: the chaos target API and a shared pure-logic package. Don't add them without asking.
 
 ## Commands

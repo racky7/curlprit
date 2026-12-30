@@ -34,6 +34,13 @@ keeps the first 16 KB of its response body.
 **Ask your AI** opens Cursor or Claude with the evidence as a prompt, or copies it for any other AI. Response bodies are
 left out. An AI that can see your code can also look for the change that caused the failure.
 
+## Slack alerts
+
+On the **Notifications** page, add a Slack
+[incoming webhook URL](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks). **Send test** checks
+that it works. Curlprit then tells that channel when a check starts failing and when it recovers. Messages leave out
+query strings, headers, response bodies and the values of JSON assertions.
+
 ## Commands
 
 | Command               | What it does                                          |
@@ -45,11 +52,12 @@ left out. An AI that can see your code can also look for the change that caused 
 
 ## Layout
 
-| Path           | Contents                                                            |
-| -------------- | ------------------------------------------------------------------- |
-| `apps/client`  | React + shadcn/ui + Tailwind v4, built with Vite+                   |
-| `apps/server`  | Hono API on Bun, Better Auth                                        |
-| `apps/worker`  | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
-| `packages/db`  | Drizzle schema, migrations and client                               |
-| `packages/log` | Structured JSON logging                                             |
-| `adr/`         | Architecture decision records                                       |
+| Path                     | Contents                                                            |
+| ------------------------ | ------------------------------------------------------------------- |
+| `apps/client`            | React + shadcn/ui + Tailwind v4, built with Vite+                   |
+| `apps/server`            | Hono API on Bun, Better Auth                                        |
+| `apps/worker`            | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
+| `packages/db`            | Drizzle schema, migrations and client                               |
+| `packages/log`           | Structured JSON logging                                             |
+| `packages/notifications` | Sends messages to Slack, for the server and the worker              |
+| `adr/`                   | Architecture decision records                                       |

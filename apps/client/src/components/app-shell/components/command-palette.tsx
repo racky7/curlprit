@@ -2,11 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useParams } from '@tanstack/react-router'
 import {
   Activity,
+  Bell,
   Check,
   Globe,
   History,
   LogOut,
-  Plug,
   Plus,
   Settings,
   UserRound,
@@ -134,6 +134,12 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
           run: () => void navigate({ to: '/incidents' }),
         },
         {
+          id: 'notifications',
+          label: 'Notifications',
+          icon: Bell,
+          run: () => void navigate({ to: '/notifications' }),
+        },
+        {
           id: 'new-check',
           label: 'Create new check',
           icon: Plus,
@@ -150,12 +156,6 @@ function PaletteContent({ onClose }: { onClose: () => void }) {
           label: 'Account',
           icon: UserRound,
           run: () => void navigate({ to: '/settings/account' }),
-        },
-        {
-          id: 'integrations',
-          label: 'Integrations',
-          icon: Plug,
-          run: () => void navigate({ to: '/settings/integrations' }),
         },
       ],
     },

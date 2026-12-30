@@ -7,7 +7,7 @@ import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
 import { evaluateCheck } from './evaluate-check'
 import { QUEUES, type JobQueue } from './queues'
 
-const { check, checkRun, incident } = schema
+const { check, checkRun, incident, slackChannel } = schema
 const { db, close } = createDb(testDatabaseUrl(), { max: 5 })
 
 const START = new Date('2026-01-01T10:00:00Z')
@@ -21,6 +21,7 @@ let checkId: string
 beforeEach(async () => {
   vi.clearAllMocks()
   await db.delete(check)
+  await db.delete(slackChannel)
   const [created] = await db
     .insert(check)
     .values({
@@ -36,6 +37,7 @@ beforeEach(async () => {
 })
 afterAll(async () => {
   await db.delete(check)
+  await db.delete(slackChannel)
   await close()
 })
 
@@ -198,6 +200,53 @@ describe('evidence', () => {
   test('that cannot be queued leaves the incident unopened, for the next run to try again', async () => {
     queue.insert.mockRejectedValueOnce(new Error('Queue is down'))
     await expect(finishRuns(0, 'failed', 'failed')).rejects.toThrow('Queue is down')
+    expect(await readIncidents()).toEqual([])
+    expect(await finishRuns(2, 'failed')).toEqual(['opened'])
+  })
+})
+
+describe('Slack alerts', () => {
+  async function insertChannel(userId: string) {
+    const webhookUrl = 'https://hooks.slack.com/services/T000/B000/secret'
+    const [created] = await db
+      .insert(slackChannel)
+      .values({ userId, name: 'Alerts', webhookUrl })
+      .returning()
+    if (!created) throw new Error('Insert returned no Slack channel')
+    return created.id
+  }
+
+  const readSlackJobs = () =>
+    queue.insert.mock.calls
+      .filter(([name]) => name === QUEUES.notifySlack)
+      .map(([, jobs]) => jobs.map(({ data }) => data))
+
+  test("are queued for each of the owner's channels, once when it opens and once when it recovers", async () => {
+    const first = await insertChannel('test-user')
+    const second = await insertChannel('test-user')
+    await insertChannel(await insertTestUser(db, 'someone-else'))
+
+    await finishRuns(0, 'failed', 'failed', 'failed', 'passed', 'passed', 'passed')
+
+    const incidentId = (await readIncidents())[0]?.id
+    const jobsFor = (event: string) =>
+      expect.arrayContaining([
+        { channelId: first, incidentId, event },
+        { channelId: second, incidentId, event },
+      ])
+    const jobs = readSlackJobs()
+    expect(jobs).toEqual([jobsFor('opened'), jobsFor('recovered')])
+    expect(jobs.map(({ length }) => length)).toEqual([2, 2])
+  })
+
+  test('that cannot be queued leave the incident unopened, for the next run to try again', async () => {
+    await insertChannel('test-user')
+    queue.insert.mockImplementation(async (name) => {
+      if (name === QUEUES.notifySlack) throw new Error('Queue is down')
+      return null
+    })
+    await expect(finishRuns(0, 'failed', 'failed')).rejects.toThrow('Queue is down')
+    queue.insert.mockImplementation(async () => null)
     expect(await readIncidents()).toEqual([])
     expect(await finishRuns(2, 'failed')).toEqual(['opened'])
   })

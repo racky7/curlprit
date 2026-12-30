@@ -19,9 +19,9 @@ import { Route as SignUpIndexRouteImport } from './routes/sign-up/index'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/_dashboard/index'
 import { Route as AuthenticatedIncidentsIndexRouteImport } from './routes/_authenticated/incidents/index'
 import { Route as AuthenticatedIncidentsIncidentIdRouteImport } from './routes/_authenticated/incidents/$incidentId'
+import { Route as AuthenticatedNotificationsIndexRouteImport } from './routes/_authenticated/notifications/index'
 import { Route as AuthenticatedSettingsIndexRouteImport } from './routes/_authenticated/settings/index'
 import { Route as AuthenticatedSettingsAccountRouteImport } from './routes/_authenticated/settings/account'
-import { Route as AuthenticatedSettingsIntegrationsRouteImport } from './routes/_authenticated/settings/integrations'
 import { Route as AuthenticatedDashboardChecksCheckIdRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId'
 import { Route as AuthenticatedDashboardChecksNewRouteImport } from './routes/_authenticated/_dashboard/checks/new'
 import { Route as AuthenticatedDashboardChecksCheckIdIndexRouteImport } from './routes/_authenticated/_dashboard/checks/$checkId/index'
@@ -79,6 +79,12 @@ const AuthenticatedIncidentsIncidentIdRoute =
     path: '/$incidentId',
     getParentRoute: () => AuthenticatedIncidentsRoute,
   } as any)
+const AuthenticatedNotificationsIndexRoute =
+  AuthenticatedNotificationsIndexRouteImport.update({
+    id: '/notifications/',
+    path: '/notifications/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedSettingsIndexRoute =
   AuthenticatedSettingsIndexRouteImport.update({
     id: '/',
@@ -89,12 +95,6 @@ const AuthenticatedSettingsAccountRoute =
   AuthenticatedSettingsAccountRouteImport.update({
     id: '/account',
     path: '/account',
-    getParentRoute: () => AuthenticatedSettingsRoute,
-  } as any)
-const AuthenticatedSettingsIntegrationsRoute =
-  AuthenticatedSettingsIntegrationsRouteImport.update({
-    id: '/integrations',
-    path: '/integrations',
     getParentRoute: () => AuthenticatedSettingsRoute,
   } as any)
 const AuthenticatedDashboardChecksCheckIdRoute =
@@ -137,8 +137,8 @@ export interface FileRoutesByFullPath {
   '/sign-up/': typeof SignUpIndexRoute
   '/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
-  '/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/incidents/': typeof AuthenticatedIncidentsIndexRoute
+  '/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/settings/': typeof AuthenticatedSettingsIndexRoute
   '/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
@@ -153,8 +153,8 @@ export interface FileRoutesByTo {
   '/sign-up': typeof SignUpIndexRoute
   '/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
   '/settings/account': typeof AuthenticatedSettingsAccountRoute
-  '/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/incidents': typeof AuthenticatedIncidentsIndexRoute
+  '/notifications': typeof AuthenticatedNotificationsIndexRoute
   '/settings': typeof AuthenticatedSettingsIndexRoute
   '/checks/new': typeof AuthenticatedDashboardChecksNewRoute
   '/checks/$checkId/history': typeof AuthenticatedDashboardChecksCheckIdHistoryRoute
@@ -172,9 +172,9 @@ export interface FileRoutesById {
   '/sign-up/': typeof SignUpIndexRoute
   '/_authenticated/incidents/$incidentId': typeof AuthenticatedIncidentsIncidentIdRoute
   '/_authenticated/settings/account': typeof AuthenticatedSettingsAccountRoute
-  '/_authenticated/settings/integrations': typeof AuthenticatedSettingsIntegrationsRoute
   '/_authenticated/_dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/incidents/': typeof AuthenticatedIncidentsIndexRoute
+  '/_authenticated/notifications/': typeof AuthenticatedNotificationsIndexRoute
   '/_authenticated/settings/': typeof AuthenticatedSettingsIndexRoute
   '/_authenticated/_dashboard/checks/$checkId': typeof AuthenticatedDashboardChecksCheckIdRouteWithChildren
   '/_authenticated/_dashboard/checks/new': typeof AuthenticatedDashboardChecksNewRoute
@@ -193,8 +193,8 @@ export interface FileRouteTypes {
     | '/sign-up/'
     | '/incidents/$incidentId'
     | '/settings/account'
-    | '/settings/integrations'
     | '/incidents/'
+    | '/notifications/'
     | '/settings/'
     | '/checks/$checkId'
     | '/checks/new'
@@ -209,8 +209,8 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/incidents/$incidentId'
     | '/settings/account'
-    | '/settings/integrations'
     | '/incidents'
+    | '/notifications'
     | '/settings'
     | '/checks/new'
     | '/checks/$checkId/history'
@@ -227,9 +227,9 @@ export interface FileRouteTypes {
     | '/sign-up/'
     | '/_authenticated/incidents/$incidentId'
     | '/_authenticated/settings/account'
-    | '/_authenticated/settings/integrations'
     | '/_authenticated/_dashboard/'
     | '/_authenticated/incidents/'
+    | '/_authenticated/notifications/'
     | '/_authenticated/settings/'
     | '/_authenticated/_dashboard/checks/$checkId'
     | '/_authenticated/_dashboard/checks/new'
@@ -316,6 +316,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedIncidentsIncidentIdRouteImport
       parentRoute: typeof AuthenticatedIncidentsRoute
     }
+    '/_authenticated/notifications/': {
+      id: '/_authenticated/notifications/'
+      path: '/notifications'
+      fullPath: '/notifications/'
+      preLoaderRoute: typeof AuthenticatedNotificationsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/settings/': {
       id: '/_authenticated/settings/'
       path: '/'
@@ -328,13 +335,6 @@ declare module '@tanstack/react-router' {
       path: '/account'
       fullPath: '/settings/account'
       preLoaderRoute: typeof AuthenticatedSettingsAccountRouteImport
-      parentRoute: typeof AuthenticatedSettingsRoute
-    }
-    '/_authenticated/settings/integrations': {
-      id: '/_authenticated/settings/integrations'
-      path: '/integrations'
-      fullPath: '/settings/integrations'
-      preLoaderRoute: typeof AuthenticatedSettingsIntegrationsRouteImport
       parentRoute: typeof AuthenticatedSettingsRoute
     }
     '/_authenticated/_dashboard/checks/$checkId': {
@@ -434,14 +434,11 @@ const AuthenticatedIncidentsRouteWithChildren =
 
 interface AuthenticatedSettingsRouteChildren {
   AuthenticatedSettingsAccountRoute: typeof AuthenticatedSettingsAccountRoute
-  AuthenticatedSettingsIntegrationsRoute: typeof AuthenticatedSettingsIntegrationsRoute
   AuthenticatedSettingsIndexRoute: typeof AuthenticatedSettingsIndexRoute
 }
 
 const AuthenticatedSettingsRouteChildren: AuthenticatedSettingsRouteChildren = {
   AuthenticatedSettingsAccountRoute: AuthenticatedSettingsAccountRoute,
-  AuthenticatedSettingsIntegrationsRoute:
-    AuthenticatedSettingsIntegrationsRoute,
   AuthenticatedSettingsIndexRoute: AuthenticatedSettingsIndexRoute,
 }
 
@@ -455,6 +452,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedIncidentsRoute: typeof AuthenticatedIncidentsRouteWithChildren
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRouteWithChildren
+  AuthenticatedNotificationsIndexRoute: typeof AuthenticatedNotificationsIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -462,6 +460,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedIncidentsRoute: AuthenticatedIncidentsRouteWithChildren,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRouteWithChildren,
+  AuthenticatedNotificationsIndexRoute: AuthenticatedNotificationsIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

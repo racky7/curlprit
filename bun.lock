@@ -53,6 +53,7 @@
         "@better-auth/drizzle-adapter": "1.6.28",
         "@curlprit/db": "workspace:*",
         "@curlprit/log": "workspace:*",
+        "@curlprit/notifications": "workspace:*",
         "better-auth": "1.6.28",
         "drizzle-orm": "^0.45.4",
         "hono": "^5.0.3",
@@ -69,6 +70,7 @@
       "dependencies": {
         "@curlprit/db": "workspace:*",
         "@curlprit/log": "workspace:*",
+        "@curlprit/notifications": "workspace:*",
         "drizzle-orm": "^0.45.4",
         "json-p3": "^3.1.0",
         "pg-boss": "^12.43.0",
@@ -101,6 +103,14 @@
         "pino": "^10.4.0",
         "pino-pretty": "^13.2.0",
       },
+      "devDependencies": {
+        "@types/bun": "^1.5.0",
+        "typescript": "^7",
+      },
+    },
+    "packages/notifications": {
+      "name": "@curlprit/notifications",
+      "version": "0.0.0",
       "devDependencies": {
         "@types/bun": "^1.5.0",
         "typescript": "^7",
@@ -178,6 +188,8 @@
     "@curlprit/db": ["@curlprit/db@workspace:packages/db"],
 
     "@curlprit/log": ["@curlprit/log@workspace:packages/log"],
+
+    "@curlprit/notifications": ["@curlprit/notifications@workspace:packages/notifications"],
 
     "@curlprit/server": ["@curlprit/server@workspace:apps/server"],
 
