@@ -1,0 +1,59 @@
+# For Dokploy, which provides Postgres, the network and the domain. See "Deploy" in README.md.
+services:
+  migrate:
+    build: .
+    command: bun packages/db/src/migrate.ts
+    restart: 'no'
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+    networks: [dokploy-network]
+
+  web:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      # The app and the API share one address.
+      BETTER_AUTH_URL: ${WEB_ORIGIN:?}
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      SERVER_PORT: 4100
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    # Only Traefik reaches it, over the network: no port is open on the host.
+    expose: ['4100']
+    healthcheck:
+      test:
+        - CMD
+        - bun
+        - -e
+        - "process.exit((await fetch('http://127.0.0.1:4100/api/health')).ok ? 0 : 1)"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks: [dokploy-network]
+
+  worker:
+    build: .
+    command: bun apps/worker/src/index.ts
+    restart: unless-stopped
+    # The worker takes up to 35 seconds to finish its active checks. Docker's default is 10.
+    stop_grace_period: 45s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      SCHEDULER_TICK_SECONDS: ${SCHEDULER_TICK_SECONDS:-5}
+      RUN_CONCURRENCY: ${RUN_CONCURRENCY:-10}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    networks: [dokploy-network]
+
+networks:
+  # Dokploy's own network, where its databases and Traefik are.
+  dokploy-network:
+    external: true
