@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url'
+
 import { sql as rawSql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { cors } from 'hono/cors'
@@ -8,6 +10,7 @@ import { env } from './lib/env'
 import { handleError } from './lib/handle-error'
 import type { AppEnv } from './lib/require-session'
 import { createChecksRoutes } from './routes/checks'
+import { createClientRoutes } from './routes/client'
 import { createIncidentsRoutes } from './routes/incidents'
 import { createSlackChannelsRoutes } from './routes/slack-channels'
 
@@ -40,7 +43,9 @@ const routes = new Hono<AppEnv>()
   .route('/api/incidents', createIncidentsRoutes(db))
   .route('/api/slack-channels', createSlackChannelsRoutes(db))
 
-export const app = routes.onError(handleError)
+const clientDist = fileURLToPath(new URL('../../client/dist', import.meta.url))
+
+export const app = routes.onError(handleError).route('/', createClientRoutes(clientDist))
 
 /** Imported by the client app for an end-to-end typed client (`hc<AppType>`). */
 export type AppType = typeof routes

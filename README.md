@@ -24,6 +24,20 @@ Then open http://localhost:5190 and create an account. Everyone sees only their 
 > Don't put it on the internet yet: a check can request any address the server can reach, including its
 > private network.
 
+## Deploy
+
+`docker-compose.yml` runs Curlprit on [Dokploy](https://dokploy.com): the web app, the worker, and the migrations
+before both.
+
+1. Create a **Postgres** database in Dokploy, and turn on its backups.
+2. Create a **Docker Compose** service from this repository, with the path `./docker-compose.yml`.
+3. Set its environment:
+   - `DATABASE_URL`: the database's internal connection URL
+   - `BETTER_AUTH_SECRET`: from `openssl rand -base64 32`
+   - `WEB_ORIGIN`: `https://` and your domain, without a slash at the end
+4. Deploy. `migrate` should exit with 0, and `web` should become healthy.
+5. Add your domain to the `web` service, port 4100. Wait with this step for as long as the warning above is here.
+
 ## Incidents and evidence
 
 A check opens an incident when 2 of its last 3 runs fail. Curlprit then compares the failure with the last
