@@ -52,11 +52,12 @@ query strings, headers, response bodies and the values of JSON assertions.
 
 ## Layout
 
-| Path           | Contents                                                            |
-| -------------- | ------------------------------------------------------------------- |
-| `apps/client`  | React + shadcn/ui + Tailwind v4, built with Vite+                   |
-| `apps/server`  | Hono API on Bun, Better Auth                                        |
-| `apps/worker`  | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
-| `packages/db`  | Drizzle schema, migrations and client                               |
-| `packages/log` | Structured JSON logging                                             |
-| `adr/`         | Architecture decision records                                       |
+| Path                     | Contents                                                            |
+| ------------------------ | ------------------------------------------------------------------- |
+| `apps/client`            | React + shadcn/ui + Tailwind v4, built with Vite+                   |
+| `apps/server`            | Hono API on Bun, Better Auth                                        |
+| `apps/worker`            | pg-boss job consumers (scheduler, runner, incidents, investigator…) |
+| `packages/db`            | Drizzle schema, migrations and client                               |
+| `packages/log`           | Structured JSON logging                                             |
+| `packages/notifications` | Sends messages to Slack, for the server and the worker              |
+| `adr/`                   | Architecture decision records                                       |

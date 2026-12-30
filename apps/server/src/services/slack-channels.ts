@@ -4,10 +4,10 @@ import { HTTPException } from 'hono/http-exception'
 import { schema, type Db } from '@curlprit/db'
 import {
   MAX_SLACK_CHANNELS,
-  postToSlack,
   type CreateSlackChannel,
   type UpdateSlackChannel,
 } from '@curlprit/db/slack'
+import { postToSlack } from '@curlprit/notifications/slack'
 
 const { slackChannel } = schema
 

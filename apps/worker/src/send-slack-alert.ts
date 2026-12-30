@@ -2,7 +2,7 @@
 import { and, desc, eq, gte, lte } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
-import { postToSlack } from '@curlprit/db/slack'
+import { postToSlack } from '@curlprit/notifications/slack'
 
 import type { NotifySlackJob } from './queues'
 import { openedText, recoveredText } from './slack-text'
