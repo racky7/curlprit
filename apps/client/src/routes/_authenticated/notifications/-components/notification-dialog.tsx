@@ -1,10 +1,11 @@
+import { Radio } from '@base-ui/react/radio'
+import { RadioGroup } from '@base-ui/react/radio-group'
 import { useMutation } from '@tanstack/react-query'
-import { CircleAlert, CircleCheck, Mail, Webhook } from 'lucide-react'
+import { CircleAlert, CircleCheck, Mail, Plus, Webhook } from 'lucide-react'
 import { useState } from 'react'
 import * as z from 'zod'
 
 import { formValidationLogic, submitErrorMessage, useAppForm } from '@/components/form'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -30,6 +31,12 @@ import SlackIcon from './slack-icon'
 const WEBHOOK_GUIDE_URL =
   'https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks'
 
+const providers = [
+  { value: 'slack', label: 'Slack', icon: SlackIcon, isReady: true },
+  { value: 'email', label: 'Email', icon: Mail, isReady: false },
+  { value: 'webhook', label: 'Webhook', icon: Webhook, isReady: false },
+]
+
 const webhookUrlSchema = createSlackChannelSchema.shape.webhookUrl
 /** Left empty, the saved URL stays. */
 const editSchema = createSlackChannelSchema.extend({
@@ -37,7 +44,7 @@ const editSchema = createSlackChannelSchema.extend({
 })
 
 type NotificationDialogProps = {
-  /** The one to edit. Without it, the dialog adds a new one and asks for the provider first. */
+  /** The one to edit. Without it, the dialog adds a new one. */
   channel?: SlackChannel
   /** The button that opens it. */
   trigger: React.ReactElement
@@ -51,56 +58,15 @@ export default function NotificationDialog({ channel, trigger }: NotificationDia
       <DialogTrigger render={trigger} />
       <DialogContent className="sm:max-w-lg">
         {/* Unmounted while closed, so it always opens fresh. */}
-        <DialogSteps channel={channel} onSaved={() => setOpen(false)} />
+        <NotificationForm channel={channel} onSaved={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   )
 }
 
-type StepsProps = { channel?: SlackChannel; onSaved: () => void }
+type NotificationFormProps = { channel?: SlackChannel; onSaved: () => void }
 
-function DialogSteps({ channel, onSaved }: StepsProps) {
-  const [isSlackPicked, setIsSlackPicked] = useState(false)
-
-  if (channel) return <SlackForm channel={channel} onSaved={onSaved} />
-  if (isSlackPicked) return <SlackForm onSaved={onSaved} onBack={() => setIsSlackPicked(false)} />
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>Add notification</DialogTitle>
-        <DialogDescription>Choose where to send your alerts.</DialogDescription>
-      </DialogHeader>
-      <div className="grid gap-2">
-        <Button
-          variant="outline"
-          className="h-12 justify-start gap-3 px-4"
-          // Also after coming back from the form.
-          autoFocus
-          onClick={() => setIsSlackPicked(true)}
-        >
-          <SlackIcon />
-          Slack
-        </Button>
-        <Button variant="outline" className="h-12 justify-start gap-3 px-4" disabled>
-          <Mail aria-hidden />
-          Email
-          <Badge variant="secondary" className="ml-auto">
-            Coming soon
-          </Badge>
-        </Button>
-        <Button variant="outline" className="h-12 justify-start gap-3 px-4" disabled>
-          <Webhook aria-hidden />
-          Webhook
-          <Badge variant="secondary" className="ml-auto">
-            Coming soon
-          </Badge>
-        </Button>
-      </div>
-    </>
-  )
-}
-
-function SlackForm({ channel, onSaved, onBack }: StepsProps & { onBack?: () => void }) {
+function NotificationForm({ channel, onSaved }: NotificationFormProps) {
   const schema: z.ZodType<CreateSlackChannel, CreateSlackChannel> = channel
     ? editSchema
     : createSlackChannelSchema
@@ -155,14 +121,27 @@ function SlackForm({ channel, onSaved, onBack }: StepsProps & { onBack?: () => v
       }}
     >
       <DialogHeader>
-        <DialogTitle>{channel ? 'Edit Slack notification' : 'Add Slack notification'}</DialogTitle>
-        <DialogDescription>
-          Slack gives you a webhook URL for the channel you pick.{' '}
-          <a href={WEBHOOK_GUIDE_URL} target="_blank" rel="noreferrer">
-            See how to get it
-          </a>
-        </DialogDescription>
+        <DialogTitle>{channel ? 'Edit notification' : 'Add notification'}</DialogTitle>
+        {!channel && <DialogDescription>Choose where to send your alerts.</DialogDescription>}
       </DialogHeader>
+      {!channel && (
+        <RadioGroup aria-label="Provider" value="slack" className="grid grid-cols-3 gap-2">
+          {providers.map(({ value, label, icon: Icon, isReady }) => (
+            <Radio.Root
+              key={value}
+              value={value}
+              disabled={!isReady}
+              className="border-border data-checked:border-primary data-checked:bg-muted focus-visible:ring-ring/50 flex h-24 cursor-default flex-col items-center justify-center gap-1.5 rounded-md border font-medium outline-none select-none focus-visible:ring-3 data-disabled:opacity-50"
+            >
+              <Icon className="size-5" aria-hidden />
+              {label}
+              {!isReady && (
+                <span className="text-muted-foreground text-xs font-normal">Coming soon</span>
+              )}
+            </Radio.Root>
+          ))}
+        </RadioGroup>
+      )}
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(isSubmitting) => (
           <fieldset
@@ -188,9 +167,14 @@ function SlackForm({ channel, onSaved, onBack }: StepsProps & { onBack?: () => v
                   type="url"
                   placeholder="https://hooks.slack.com/services/…"
                   description={
-                    channel
-                      ? "The saved URL isn't shown. Leave this empty to keep it."
-                      : "Curlprit won't show it again."
+                    <>
+                      {channel
+                        ? "The saved URL isn't shown. Leave this empty to keep it."
+                        : "Curlprit won't show it again."}{' '}
+                      <a href={WEBHOOK_GUIDE_URL} target="_blank" rel="noreferrer">
+                        See how to get one
+                      </a>
+                    </>
                   }
                   autoComplete="off"
                 />
@@ -222,14 +206,10 @@ function SlackForm({ channel, onSaved, onBack }: StepsProps & { onBack?: () => v
             )}
 
             <DialogFooter>
-              {onBack && (
-                <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onBack}>
-                  Back
-                </Button>
-              )}
               <Button
                 type="button"
                 variant="outline"
+                className="sm:mr-auto"
                 onClick={() => {
                   form.setErrorMap({ onSubmit: undefined })
                   test.mutate()
@@ -238,6 +218,7 @@ function SlackForm({ channel, onSaved, onBack }: StepsProps & { onBack?: () => v
                 {test.isPending ? 'Sending…' : 'Send test'}
               </Button>
               <Button type="submit">
+                {!channel && <Plus aria-hidden />}
                 {isSubmitting ? 'Saving…' : channel ? 'Save changes' : 'Add notification'}
               </Button>
             </DialogFooter>
