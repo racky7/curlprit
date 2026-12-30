@@ -9,7 +9,7 @@ import { openedText, recoveredText } from './slack-text'
 
 const { check, checkRun, incident, slackChannel } = schema
 
-/** Throws if Slack didn't take the message, so that pg-boss tries again. Settings shows the reason. */
+/** Throws if Slack didn't take the message, so pg-boss tries again. Notifications shows the reason. */
 export async function sendSlackAlert(
   db: Db,
   { channelId, incidentId, event }: NotifySlackJob,

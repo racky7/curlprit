@@ -1,4 +1,4 @@
-import { Activity, Settings, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, Bell, Settings, Zap, type LucideIcon } from 'lucide-react'
 
 import type { FileRoutesByTo } from '@/routeTree.gen'
 
@@ -17,6 +17,7 @@ export interface NavItem {
 export const navItems: NavItem[] = [
   { title: 'Dashboard', to: '/', icon: Activity, activeFor: ['/checks'] },
   { title: 'Incidents', to: '/incidents', icon: Zap },
+  { title: 'Notifications', to: '/notifications', icon: Bell },
 ]
 
 /** Pinned to the sidebar footer, above the user menu (which also links to Settings › Account). */

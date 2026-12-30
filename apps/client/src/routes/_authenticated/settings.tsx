@@ -3,10 +3,7 @@ import { createFileRoute, Link, Outlet, useMatchRoute } from '@tanstack/react-ro
 import { PageHeader } from '@/components/app-shell'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 
-const tabs = [
-  { to: '/settings/account', label: 'Account' },
-  { to: '/settings/integrations', label: 'Integrations' },
-] as const
+const tabs = [{ to: '/settings/account', label: 'Account' }] as const
 
 /** What every settings page shares: the tabs, and a header named after the open tab. */
 export const Route = createFileRoute('/_authenticated/settings')({

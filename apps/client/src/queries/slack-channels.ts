@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query'
 
 import { apiClient, getDataOrThrow } from '@/lib/api'
 import { queryClient } from '@/lib/query'
-import type { CreateSlackChannel } from '@curlprit/db/slack'
+import type { CreateSlackChannel, UpdateSlackChannel } from '@curlprit/db/slack'
 
 const SLACK_CHANNELS_QUERY_KEY = ['slack-channels'] as const
 
@@ -21,13 +21,23 @@ async function fetchSlackChannels() {
   return channels
 }
 
-/** The server posts a test message first, and saves nothing if Slack refuses it. */
 export async function createSlackChannel(input: CreateSlackChannel) {
   await getDataOrThrow(slackChannelsApi.$post({ json: input }))
   await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
 }
 
-/** Throws Slack's reason if it refuses. The list is refreshed either way, as it shows how it went. */
+/** Leaving out the URL keeps the saved one. */
+export async function updateSlackChannel(id: string, input: UpdateSlackChannel) {
+  await getDataOrThrow(slackChannelsApi[':id'].$patch({ param: { id }, json: input }))
+  await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
+}
+
+/** Posts a test message to a URL that isn't saved. Throws Slack's reason if it refuses. */
+export async function testWebhookUrl(webhookUrl: string) {
+  await getDataOrThrow(slackChannelsApi.test.$post({ json: { webhookUrl } }))
+}
+
+/** The same for a saved channel. Throws Slack's reason if it refuses. The list is refreshed either way, as it shows how it went. */
 export async function testSlackChannel(id: string) {
   try {
     await getDataOrThrow(slackChannelsApi[':id'].test.$post({ param: { id } }))

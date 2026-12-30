@@ -7,6 +7,8 @@ import {
   deleteSlackChannel,
   slackChannelsQueryOptions,
   testSlackChannel,
+  testWebhookUrl,
+  updateSlackChannel,
 } from './slack-channels'
 
 const input = { name: '#alerts', webhookUrl: 'https://hooks.slack.com/services/T000/B000/secret' }
@@ -43,10 +45,28 @@ test('adds a channel and marks the list stale', async () => {
   expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
 })
 
-test("passes on Slack's reason when it refuses the test message", async () => {
+test('edits a channel and marks the list stale', async () => {
+  queryClient.setQueryData(queryKey, [])
+  const fetchStub = stubFetch(async () => Response.json({ channel: { id: 's1' } }))
+
+  await updateSlackChannel('s1', { name: 'Payments' })
+
+  const [url, init] = fetchStub.mock.calls[0]!
+  expect(url).toBe('/api/slack-channels/s1')
+  expect(init?.method).toBe('PATCH')
+  expect(init?.body).toBe(JSON.stringify({ name: 'Payments' }))
+  expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
+})
+
+test("tests a URL, and passes on Slack's reason when it refuses", async () => {
   const error = 'Slack refused the message (no_service)'
-  stubFetch(async () => Response.json({ error, issues: [] }, { status: 400 }))
-  await expect(createSlackChannel(input)).rejects.toThrow(error)
+  const fetchStub = stubFetch(async () => Response.json({ error, issues: [] }, { status: 400 }))
+
+  await expect(testWebhookUrl(input.webhookUrl)).rejects.toThrow(error)
+
+  const [url, init] = fetchStub.mock.calls[0]!
+  expect(url).toBe('/api/slack-channels/test')
+  expect(init?.body).toBe(JSON.stringify({ webhookUrl: input.webhookUrl }))
 })
 
 test('sends a test message, and marks the list stale even when Slack refuses', async () => {
