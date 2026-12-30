@@ -2,7 +2,12 @@ import { afterEach, expect, test, vi } from 'vite-plus/test'
 
 import { queryClient } from '@/lib/query'
 
-import { createSlackChannel, deleteSlackChannel, slackChannelsQueryOptions } from './slack-channels'
+import {
+  createSlackChannel,
+  deleteSlackChannel,
+  slackChannelsQueryOptions,
+  testSlackChannel,
+} from './slack-channels'
 
 const input = { name: '#alerts', webhookUrl: 'https://hooks.slack.com/services/T000/B000/secret' }
 const { queryKey } = slackChannelsQueryOptions()
@@ -42,6 +47,19 @@ test("passes on Slack's reason when it refuses the test message", async () => {
   const error = 'Slack refused the message (no_service)'
   stubFetch(async () => Response.json({ error, issues: [] }, { status: 400 }))
   await expect(createSlackChannel(input)).rejects.toThrow(error)
+})
+
+test('sends a test message, and marks the list stale even when Slack refuses', async () => {
+  queryClient.setQueryData(queryKey, [])
+  const error = 'Slack refused the message (no_service)'
+  const fetchStub = stubFetch(async () => Response.json({ error, issues: [] }, { status: 502 }))
+
+  await expect(testSlackChannel('s1')).rejects.toThrow(error)
+
+  const [url, init] = fetchStub.mock.calls[0]!
+  expect(url).toBe('/api/slack-channels/s1/test')
+  expect(init?.method).toBe('POST')
+  expect(queryClient.getQueryState(queryKey)?.isInvalidated).toBe(true)
 })
 
 test('removes a channel and marks the list stale', async () => {

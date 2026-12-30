@@ -22,6 +22,7 @@ import {
   createSlackChannel,
   deleteSlackChannel,
   slackChannelsQueryOptions,
+  testSlackChannel,
   type SlackChannel,
 } from '@/queries/slack-channels'
 import { createSlackChannelSchema, MAX_SLACK_CHANNELS } from '@curlprit/db/slack'
@@ -55,17 +56,23 @@ function IntegrationsSettingsPage() {
         {channels.length > 0 && (
           <ul className="divide-y rounded-md border">
             {channels.map((channel) => (
-              <li key={channel.id} className="flex items-center justify-between gap-4 px-4 py-3">
+              <li
+                key={channel.id}
+                className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div className="min-w-0">
                   <p className="font-medium wrap-anywhere">{channel.name}</p>
                   {channel.lastError && (
                     <p className="text-bad flex items-start gap-2">
                       <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-                      The last alert failed: {channel.lastError}
+                      The last message failed: {channel.lastError}
                     </p>
                   )}
                 </div>
-                <RemoveChannel channel={channel} />
+                <div className="flex shrink-0 gap-2">
+                  <TestChannel channel={channel} />
+                  <RemoveChannel channel={channel} />
+                </div>
               </li>
             ))}
           </ul>
@@ -165,13 +172,44 @@ function AddChannelForm() {
                 ) : null
               }}
             </form.Subscribe>
-            <div className="flex justify-end">
+            <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3">
+              <p className="text-muted-foreground">Adding it sends a test message.</p>
               <Button type="submit">{isSubmitting ? 'Adding…' : 'Add channel'}</Button>
             </div>
           </fieldset>
         )}
       </form.Subscribe>
     </form>
+  )
+}
+
+function TestChannel({ channel }: { channel: SlackChannel }) {
+  const test = useMutation({
+    mutationFn: () => testSlackChannel(channel.id),
+    onSuccess: () =>
+      toast.add({
+        type: 'success',
+        title: 'Test message sent',
+        description: `Look for it in ${channel.name}`,
+      }),
+    onError: (error) =>
+      toast.add({
+        type: 'error',
+        title: "Couldn't send the test message",
+        description: error.message,
+      }),
+  })
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-label={`Send test message to ${channel.name}`}
+      disabled={test.isPending}
+      onClick={() => test.mutate()}
+    >
+      {test.isPending ? 'Sending…' : 'Send test message'}
+    </Button>
   )
 }
 

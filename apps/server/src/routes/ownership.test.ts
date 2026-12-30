@@ -86,12 +86,15 @@ const readAll = async () => [
 ]
 
 beforeEach(async () => {
+  // Stands in for Slack.
+  vi.stubGlobal('fetch', async () => new Response('ok'))
   await db.delete(check)
   await db.delete(slackChannel)
   mine = await insertOwned('me')
   theirs = await insertOwned('someone-else')
 })
 afterAll(async () => {
+  vi.unstubAllGlobals()
   await db.delete(check)
   await db.delete(slackChannel)
   await close()
@@ -105,6 +108,7 @@ test.each<[string, (owned: Owned) => string, object?]>([
   ['GET', ({ incidentId }) => `/incidents/${incidentId}`],
   // Last, as it works for my own.
   ['DELETE', ({ checkId }) => `/checks/${checkId}`],
+  ['POST', ({ channelId }) => `/slack-channels/${channelId}/test`],
   ['DELETE', ({ channelId }) => `/slack-channels/${channelId}`],
 ])("%s %s answers 404 for someone else's, and changes nothing", async (method, path, json) => {
   const before = await readAll()
@@ -138,12 +142,10 @@ test('a new check is mine, whatever the request says', async () => {
 })
 
 test('a new Slack channel is mine, whatever the request says', async () => {
-  vi.stubGlobal('fetch', async () => new Response('ok'))
   const { status, body } = await request('POST', '/slack-channels', {
     ...newChannel,
     userId: 'someone-else',
   })
-  vi.unstubAllGlobals()
   expect(status).toBe(201)
   const { channels } = (await request('GET', '/slack-channels')).body
   expect(channels.map(({ id }: { id: string }) => id)).toContain(body.channel.id)

@@ -101,3 +101,24 @@ test('stops at the limit, without posting', async () => {
   expect(slack).not.toHaveBeenCalled()
   expect(await db.$count(slackChannel)).toBe(MAX_SLACK_CHANNELS)
 })
+
+test('sends a test message to a saved channel, and keeps how it went', async () => {
+  const [channel] = await db
+    .insert(slackChannel)
+    .values({ ...newChannel, userId, lastError: 'An older problem' })
+    .returning()
+  const readLastError = async () => (await db.select().from(slackChannel))[0]?.lastError
+
+  expect((await request('POST', `/${channel?.id}/test`)).status).toBe(204)
+  expect(slack).toHaveBeenCalledOnce()
+  expect(slack.mock.calls[0]![0]).toBe(WEBHOOK_URL)
+  expect(await readLastError()).toBeNull()
+
+  slack.mockResolvedValueOnce(new Response('no_service', { status: 404 }))
+  const error = 'Slack refused the message (no_service)'
+  expect(await request('POST', `/${channel?.id}/test`)).toMatchObject({
+    status: 502,
+    body: { error },
+  })
+  expect(await readLastError()).toBe(error)
+})

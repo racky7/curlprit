@@ -10,8 +10,10 @@ import {
   createSlackChannel,
   deleteSlackChannel,
   listSlackChannels,
+  testSlackChannel,
 } from '../services/slack-channels'
 
+const NOT_FOUND = { error: 'Slack channel not found' }
 const params = validate('param', z.object({ id: z.uuid('Not a valid Slack channel id') }))
 
 /** Takes the database so tests can pass their own. */
@@ -29,8 +31,12 @@ export function createSlackChannelsRoutes(db: Db) {
         return c.json({ channel }, 201)
       },
     )
+    .post('/:id/test', params, async function handleTestSlackChannel(c) {
+      const sent = await testSlackChannel(db, c.get('userId'), c.req.valid('param').id)
+      return sent ? c.body(null, 204) : c.json(NOT_FOUND, 404)
+    })
     .delete('/:id', params, async function handleDeleteSlackChannel(c) {
       const deleted = await deleteSlackChannel(db, c.get('userId'), c.req.valid('param').id)
-      return deleted ? c.body(null, 204) : c.json({ error: 'Slack channel not found' }, 404)
+      return deleted ? c.body(null, 204) : c.json(NOT_FOUND, 404)
     })
 }

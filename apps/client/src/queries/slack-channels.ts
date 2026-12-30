@@ -27,6 +27,15 @@ export async function createSlackChannel(input: CreateSlackChannel) {
   await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
 }
 
+/** Throws Slack's reason if it refuses. The list is refreshed either way, as it shows how it went. */
+export async function testSlackChannel(id: string) {
+  try {
+    await getDataOrThrow(slackChannelsApi[':id'].test.$post({ param: { id } }))
+  } finally {
+    await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
+  }
+}
+
 export async function deleteSlackChannel(id: string) {
   await getDataOrThrow(slackChannelsApi[':id'].$delete({ param: { id } }))
   await queryClient.invalidateQueries({ queryKey: SLACK_CHANNELS_QUERY_KEY })
