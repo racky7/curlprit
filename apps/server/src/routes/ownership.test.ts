@@ -109,6 +109,7 @@ test.each<[string, (owned: Owned) => string, object?]>([
   // Last, as it works for my own.
   ['DELETE', ({ checkId }) => `/checks/${checkId}`],
   ['POST', ({ channelId }) => `/slack-channels/${channelId}/test`],
+  ['PATCH', ({ channelId }) => `/slack-channels/${channelId}`, { name: 'Renamed' }],
   ['DELETE', ({ channelId }) => `/slack-channels/${channelId}`],
 ])("%s %s answers 404 for someone else's, and changes nothing", async (method, path, json) => {
   const before = await readAll()

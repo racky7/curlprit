@@ -2,12 +2,16 @@ import { and, asc, eq } from 'drizzle-orm'
 import { HTTPException } from 'hono/http-exception'
 
 import { schema, type Db } from '@curlprit/db'
-import { MAX_SLACK_CHANNELS, postToSlack, type CreateSlackChannel } from '@curlprit/db/slack'
+import {
+  MAX_SLACK_CHANNELS,
+  postToSlack,
+  type CreateSlackChannel,
+  type UpdateSlackChannel,
+} from '@curlprit/db/slack'
 
 const { slackChannel } = schema
 
-const TEST_MESSAGE =
-  'Curlprit can post here. You will get a message when a check starts failing or recovers.'
+const TEST_MESSAGE = 'This is a test message from Curlprit. Your alerts will show up here.'
 
 /** What the client may see: everything but the webhook URL. */
 const visibleFields = {
@@ -26,17 +30,12 @@ export function listSlackChannels(db: Db, userId: string) {
     .orderBy(asc(slackChannel.createdAt))
 }
 
-/** Posts a test message first, so only a URL that works is saved. */
 export async function createSlackChannel(db: Db, userId: string, input: CreateSlackChannel) {
   const count = await db.$count(slackChannel, eq(slackChannel.userId, userId))
   if (count >= MAX_SLACK_CHANNELS) {
-    throw new HTTPException(409, { message: `You can add up to ${MAX_SLACK_CHANNELS} channels` })
-  }
-
-  try {
-    await postToSlack(input.webhookUrl, TEST_MESSAGE)
-  } catch (error) {
-    throw new HTTPException(400, { message: (error as Error).message })
+    throw new HTTPException(409, {
+      message: `You can add up to ${MAX_SLACK_CHANNELS} Slack channels`,
+    })
   }
 
   const [created] = await db
@@ -45,6 +44,31 @@ export async function createSlackChannel(db: Db, userId: string, input: CreateSl
     .returning(visibleFields)
   if (!created) throw new Error('Insert returned no Slack channel')
   return created
+}
+
+/** Undefined if there is no such channel, or it is someone else's. */
+export async function updateSlackChannel(
+  db: Db,
+  userId: string,
+  id: string,
+  edit: UpdateSlackChannel,
+) {
+  const [updated] = await db
+    .update(slackChannel)
+    // The last error was about the old URL.
+    .set(edit.webhookUrl ? { ...edit, lastError: null } : edit)
+    .where(and(eq(slackChannel.id, id), eq(slackChannel.userId, userId)))
+    .returning(visibleFields)
+  return updated
+}
+
+/** Posts a test message to a URL that isn't saved yet. */
+export async function testWebhookUrl(webhookUrl: string): Promise<void> {
+  try {
+    await postToSlack(webhookUrl, TEST_MESSAGE)
+  } catch (error) {
+    throw new HTTPException(400, { message: (error as Error).message })
+  }
 }
 
 /**

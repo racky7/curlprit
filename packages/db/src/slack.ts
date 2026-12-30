@@ -18,7 +18,11 @@ export const createSlackChannelSchema = z.object({
     ),
 })
 
+/** Without a URL, the saved one stays. */
+export const updateSlackChannelSchema = createSlackChannelSchema.partial({ webhookUrl: true })
+
 export type CreateSlackChannel = z.output<typeof createSlackChannelSchema>
+export type UpdateSlackChannel = z.output<typeof updateSlackChannelSchema>
 
 /** Throws if Slack didn't accept the message, with a reason that is safe to show and log. */
 export async function postToSlack(webhookUrl: string, text: string): Promise<void> {

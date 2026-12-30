@@ -56,7 +56,7 @@ test('needs a session', async () => {
   expect(slack).not.toHaveBeenCalled()
 })
 
-test('adds a channel after a test message, then lists and removes it', async () => {
+test('adds a channel without posting to it, then lists and removes it', async () => {
   const { status, body } = await request('POST', '', newChannel)
   expect(status).toBe(201)
   expect(body.channel).toEqual({
@@ -65,8 +65,7 @@ test('adds a channel after a test message, then lists and removes it', async () 
     lastError: null,
     createdAt: expect.any(String),
   })
-  expect(slack).toHaveBeenCalledOnce()
-  expect(slack.mock.calls[0]![0]).toBe(WEBHOOK_URL)
+  expect(slack).not.toHaveBeenCalled()
 
   expect((await request('GET')).body).toEqual({ channels: [body.channel] })
   expect((await request('DELETE', `/${body.channel.id}`)).status).toBe(204)
@@ -74,17 +73,43 @@ test('adds a channel after a test message, then lists and removes it', async () 
   expect((await request('DELETE', `/${body.channel.id}`)).status).toBe(404)
 })
 
-test('saves nothing when Slack refuses the test message', async () => {
+test('tests a URL without saving it', async () => {
+  const { webhookUrl } = newChannel
+  expect((await request('POST', '/test', { webhookUrl })).status).toBe(204)
+  expect(slack).toHaveBeenCalledOnce()
+  expect(slack.mock.calls[0]![0]).toBe(WEBHOOK_URL)
+
   slack.mockResolvedValueOnce(new Response('no_service', { status: 404 }))
-  expect(await request('POST', '', newChannel)).toMatchObject({
+  expect(await request('POST', '/test', { webhookUrl })).toMatchObject({
     status: 400,
     body: { error: 'Slack refused the message (no_service)' },
   })
   expect(await db.$count(slackChannel)).toBe(0)
 })
 
-test('refuses any other address, without calling it', async () => {
-  const { status, body } = await request('POST', '', {
+test('edits the name alone, or with a new URL, which clears the old error', async () => {
+  const [created] = await db
+    .insert(slackChannel)
+    .values({ ...newChannel, userId, lastError: 'An older problem' })
+    .returning()
+  const readChannel = async () => (await db.select().from(slackChannel))[0]
+
+  const renamed = await request('PATCH', `/${created?.id}`, { name: 'Payments' })
+  expect(renamed).toMatchObject({ status: 200, body: { channel: { name: 'Payments' } } })
+  expect(await readChannel()).toEqual({ ...created, name: 'Payments' })
+
+  const webhookUrl = 'https://hooks.slack.com/services/T000/B000/another_secret'
+  await request('PATCH', `/${created?.id}`, { name: 'Payments', webhookUrl })
+  expect(await readChannel()).toMatchObject({ webhookUrl, lastError: null })
+  expect(slack).not.toHaveBeenCalled()
+})
+
+test.each([
+  ['POST', ''],
+  ['POST', '/test'],
+  ['PATCH', '/3f0e8a52-6d0b-4f0e-9d55-0b7a4f1f2c11'],
+])('%s %s refuses any other address, without calling it', async (method, path) => {
+  const { status, body } = await request(method, path, {
     name: 'Inside',
     webhookUrl: 'http://localhost:4100/secret',
   })
@@ -93,12 +118,11 @@ test('refuses any other address, without calling it', async () => {
   expect(slack).not.toHaveBeenCalled()
 })
 
-test('stops at the limit, without posting', async () => {
+test('stops at the limit', async () => {
   await db
     .insert(slackChannel)
     .values(Array.from({ length: MAX_SLACK_CHANNELS }, () => ({ ...newChannel, userId })))
   expect((await request('POST', '', newChannel)).status).toBe(409)
-  expect(slack).not.toHaveBeenCalled()
   expect(await db.$count(slackChannel)).toBe(MAX_SLACK_CHANNELS)
 })
 
