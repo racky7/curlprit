@@ -8,8 +8,8 @@ import type { Logger } from '@curlprit/log'
 
 import { evaluateResponse } from './assertions'
 import { evaluateCheck } from './evaluate-check'
-import type { RequestOptions } from './fetch-public'
 import type { JobQueue } from './queues'
+import type { RequestOptions } from './safe-fetch'
 import { sendRequest, type RequestResult } from './send-request'
 
 const { check, checkRun } = schema

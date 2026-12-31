@@ -1,7 +1,7 @@
 // Sends a check's request and reports what happened. No database access.
 import type { HttpConfig, RunErrorType } from '@curlprit/db/checks'
 
-import { fetchPublic, RequestError, type RequestOptions } from './fetch-public'
+import { RequestError, type RequestOptions, safeFetch } from './safe-fetch'
 
 const MAX_BODY_BYTES = 1024 * 1024
 const USER_AGENT = 'Curlprit/1.0'
@@ -54,7 +54,11 @@ export async function sendRequest(
   // `fetch` resolves once the headers arrive. The same signal also stops a body that stalls after that.
   const signal = AbortSignal.timeout(timeoutMs)
   try {
-    const response = await fetchPublic(config, headers, signal, options)
+    const response = await safeFetch(
+      config.url,
+      { method: config.method, headers, body: config.body?.content, signal },
+      options,
+    )
     head = { status: response.status, headers: Object.fromEntries(response.headers.entries()) }
     const cookieNames = response.headers.getSetCookie().map((cookie) => cookie.split('=', 1)[0])
     if (cookieNames.length > 0) {
