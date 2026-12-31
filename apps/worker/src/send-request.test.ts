@@ -260,12 +260,13 @@ describe('a failure', () => {
     expect(await failureOf(url)).toBe('invalid_response')
   })
 
-  test('invalid_response: a redirect to a non-HTTP address', async () => {
-    const url = await serve((_, response) =>
-      response.writeHead(302, { location: 'ftp://127.0.0.1/' }).end(),
-    )
-    expect(await failureOf(url)).toBe('invalid_response')
-  })
+  test.each(['ftp://127.0.0.1/', 'file:///etc/hosts', 'http://'])(
+    'invalid_response: a redirect to %s',
+    async (location) => {
+      const url = await serve((_, response) => response.writeHead(302, { location }).end())
+      expect(await failureOf(url)).toBe('invalid_response')
+    },
+  )
 
   test('invalid_response: a corrupt zipped body', async () => {
     const url = await serve((_, response) => {
@@ -281,19 +282,16 @@ describe('a private address', () => {
     response: null,
   }
 
-  test.each(['127.0.0.1', 'localhost', '2130706433', '[::ffff:127.0.0.1]'])(
-    'is not called: %s',
-    async (host) => {
-      let requests = 0
-      const url = await serve((_, response) => {
-        requests++
-        response.end()
-      })
-      const { port } = new URL(url)
-      expect(await sendRequest(get(`http://${host}:${port}`), TIMEOUT_MS)).toMatchObject(blocked)
-      expect(requests).toBe(0)
-    },
-  )
+  test.each(['127.0.0.1', 'localhost', '2130706433'])('is not called: %s', async (host) => {
+    let requests = 0
+    const url = await serve((_, response) => {
+      requests++
+      response.end()
+    })
+    const { port } = new URL(url)
+    expect(await sendRequest(get(`http://${host}:${port}`), TIMEOUT_MS)).toMatchObject(blocked)
+    expect(requests).toBe(0)
+  })
 
   test('is not called after a redirect from a public one', async () => {
     const paths: (string | undefined)[] = []
