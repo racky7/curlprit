@@ -9,7 +9,7 @@ import type { Logger } from '@curlprit/log'
 import { evaluateResponse } from './assertions'
 import { evaluateCheck } from './evaluate-check'
 import type { JobQueue } from './queues'
-import { sendRequest, type RequestResult } from './send-request'
+import { sendRequest, type RequestOptions, type RequestResult } from './send-request'
 
 const { check, checkRun } = schema
 
@@ -21,6 +21,7 @@ export async function executeRun(
   runId: string,
   logger: Pick<Logger, 'info' | 'error'>,
   queue: JobQueue,
+  options: RequestOptions = {},
 ): Promise<void> {
   try {
     // Claim the run, with the current settings of its check. Only one worker can succeed.
@@ -41,7 +42,7 @@ export async function executeRun(
     if (!run) return
 
     const { checkId, config, assertions, timeoutMs } = run
-    const result = toRunResult(assertions, await sendRequest(config, timeoutMs))
+    const result = toRunResult(assertions, await sendRequest(config, timeoutMs, options))
 
     await db
       .update(checkRun)

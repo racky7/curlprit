@@ -38,7 +38,8 @@ await boss.work<RunCheckJob>(
     burstWhenBatchFull: true,
   },
   async (jobs) => {
-    for (const job of jobs) await executeRun(db, job.data.runId, logger, boss)
+    const options = { allowPrivateAddresses: env.ALLOW_PRIVATE_ADDRESSES }
+    for (const job of jobs) await executeRun(db, job.data.runId, logger, boss, options)
   },
 )
 
@@ -82,6 +83,7 @@ logger.info(
     queues: Object.values(QUEUES),
     tickSeconds: env.SCHEDULER_TICK_SECONDS,
     concurrency: env.RUN_CONCURRENCY,
+    allowPrivateAddresses: env.ALLOW_PRIVATE_ADDRESSES,
   },
   'worker started',
 )

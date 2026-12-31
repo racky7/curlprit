@@ -1,7 +1,14 @@
 // Sends a check's request and reports what happened. No database access.
+import type { LookupAddress } from 'node:dns'
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
+
 import type { HttpConfig, RunErrorType } from '@curlprit/db/checks'
 
+import { isPublicAddress } from './public-address'
+
 const MAX_BODY_BYTES = 1024 * 1024
+const MAX_REDIRECTS = 20
 const USER_AGENT = 'Curlprit/1.0'
 
 export type ReceivedResponse = {
@@ -26,11 +33,20 @@ export type RequestResult = {
   | { failure: RequestFailure; response: ReceivedResponse | null }
 )
 
+export type RequestOptions = {
+  /** For local development. Anyone can create checks, so elsewhere they could read internal services. */
+  allowPrivateAddresses?: boolean
+}
+
 /**
  * Never throws because of the API: that is a `failure`. It does throw if the request can't be built,
  * which the API isn't to blame for.
  */
-export async function sendRequest(config: HttpConfig, timeoutMs: number): Promise<RequestResult> {
+export async function sendRequest(
+  config: HttpConfig,
+  timeoutMs: number,
+  options: RequestOptions = {},
+): Promise<RequestResult> {
   const headers = new Headers()
   for (const { name, value } of config.headers) headers.append(name, value)
   if (!headers.has('user-agent')) headers.set('user-agent', USER_AGENT)
@@ -48,15 +64,7 @@ export async function sendRequest(config: HttpConfig, timeoutMs: number): Promis
   // `fetch` resolves once the headers arrive. The same signal also stops a body that stalls after that.
   const signal = AbortSignal.timeout(timeoutMs)
   try {
-    const response = await fetch(config.url, {
-      method: config.method,
-      headers,
-      body: config.body?.content,
-      redirect: 'follow',
-      signal,
-      // Bun would otherwise reuse connections, hiding connection problems and skewing durations.
-      keepalive: false,
-    })
+    const response = await followRedirects(config, headers, signal, options)
     head = { status: response.status, headers: Object.fromEntries(response.headers.entries()) }
     const cookieNames = response.headers.getSetCookie().map((cookie) => cookie.split('=', 1)[0])
     if (cookieNames.length > 0) {
@@ -88,26 +96,110 @@ export async function sendRequest(config: HttpConfig, timeoutMs: number): Promis
   return { durationMs, failure: null, response }
 }
 
+/** Like `redirect: 'follow'`, which can't be used because every address has to be checked. */
+async function followRedirects(
+  config: HttpConfig,
+  originalHeaders: Headers,
+  signal: AbortSignal,
+  options: RequestOptions,
+): Promise<Response> {
+  const headers = new Headers(originalHeaders)
+  let url = new URL(config.url)
+  let method: string = config.method
+  let body = config.body?.content
+
+  for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
+    const response = await fetchChecked(url, { method, headers, body, signal }, options)
+    const location = response.headers.get('location')
+    if (![301, 302, 303, 307, 308].includes(response.status) || !location) return response
+    await response.body?.cancel()
+
+    if (!URL.canParse(location, url.href)) throw new RequestError('BadRedirect')
+    const next = new URL(location, url)
+    if (!/^https?:$/.test(next.protocol)) throw new RequestError('BadRedirect')
+
+    // The same rules as `fetch`.
+    if (
+      (response.status === 303 && method !== 'GET' && method !== 'HEAD') ||
+      ([301, 302].includes(response.status) && method === 'POST')
+    ) {
+      method = 'GET'
+      body = undefined
+      headers.delete('content-type')
+    }
+    if (next.origin !== url.origin) {
+      for (const name of ['authorization', 'cookie', 'host']) headers.delete(name)
+    }
+    url = next
+  }
+  throw new RequestError('TooManyRedirects')
+}
+
 /**
- * Classifies an error thrown by `fetch`. Bun puts a code on the error and Node on its cause, and they
+ * Calls the address behind the host name, unless it's private. The request goes to the address that was
+ * checked: a second lookup could give another one.
+ */
+async function fetchChecked(
+  url: URL,
+  init: { method: string; headers: Headers; body?: string; signal: AbortSignal },
+  { allowPrivateAddresses }: RequestOptions,
+): Promise<Response> {
+  // An IPv6 address has brackets in a URL.
+  const host = url.hostname.replace(/^\[|\]$/g, '')
+  const addresses = await new Promise<LookupAddress[]>((resolve, reject) => {
+    // A lookup has no timeout of its own.
+    init.signal.addEventListener('abort', () => reject(init.signal.reason), { once: true })
+    lookup(host, { all: true, order: 'ipv4first' }).then(resolve, reject)
+  })
+  if (!allowPrivateAddresses && !addresses.every(({ address }) => isPublicAddress(address))) {
+    throw new RequestError('PrivateAddress')
+  }
+  const [first] = addresses
+  if (!first) throw new RequestError('ENOTFOUND')
+
+  const target = new URL(url)
+  target.hostname = first.family === 6 ? `[${first.address}]` : first.address
+  const headers = new Headers(init.headers)
+  if (!headers.has('host')) headers.set('host', url.host)
+  return fetch(target, {
+    ...init,
+    headers,
+    redirect: 'manual',
+    // Bun would otherwise reuse connections, hiding connection problems and skewing durations.
+    keepalive: false,
+    // The certificate has to be for the host name, not for the address.
+    tls: isIP(host) ? undefined : { serverName: host },
+  })
+}
+
+/** Has a code, like the errors of `fetch`, for `describeFailure`. */
+class RequestError extends Error {
+  constructor(readonly code: string) {
+    super(code)
+  }
+}
+
+/**
+ * Classifies an error thrown by `fetchChecked`. Bun puts a code on the error and Node on its cause, and they
  * often use different codes for the same problem. Exported for tests.
  */
 export function describeFailure(error: unknown): RequestFailure {
   const source = error instanceof Error && error.cause instanceof Error ? error.cause : error
-  const message = source instanceof Error ? source.message : ''
   const code =
     source instanceof Error && 'code' in source && typeof source.code === 'string'
       ? source.code
       : ''
 
+  if (code === 'PrivateAddress') {
+    return { type: 'blocked', message: "This address is private, so Curlprit can't call it" }
+  }
   if (/^(ENOTFOUND|EAI_)/.test(code)) {
     return { type: 'dns', message: "The host name couldn't be found" }
   }
   if (/CERT|SSL|TLS|UNABLE_TO_/.test(code)) {
     return { type: 'tls', message: `The secure connection failed (${code})` }
   }
-  // Node gives redirect errors no code, only a message.
-  if (/redirect/i.test(code) || /redirect count|URL scheme/.test(message)) {
+  if (/redirect/i.test(code)) {
     return { type: 'invalid_response', message: "The redirect couldn't be followed" }
   }
   if (/^Z_|^ERR__ERROR|zlib|brotli|zstd/i.test(code)) {
