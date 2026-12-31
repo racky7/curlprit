@@ -152,6 +152,7 @@ export type AssertionResult = {
 export type RunErrorType =
   | 'assertion'
   | 'timeout'
+  | 'blocked'
   | 'dns'
   | 'connection'
   | 'tls'

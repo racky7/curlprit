@@ -21,8 +21,8 @@ vp run dev                      # client :5190 · API :4100 · worker
 
 Then open http://localhost:5190 and create an account. Everyone sees only their own checks.
 
-> Don't put it on the internet yet: a check can request any address the server can reach, including its
-> private network.
+Checks can't call localhost or private networks unless `ALLOW_PRIVATE_ADDRESSES=true` is set, as in `.env.example`.
+That is only for local development: on a public server, anyone could use it to read your internal services.
 
 ## Deploy
 
@@ -36,7 +36,7 @@ before both.
    - `BETTER_AUTH_SECRET`: from `openssl rand -base64 32`
    - `WEB_ORIGIN`: `https://` and your domain, without a slash at the end
 4. Deploy. `migrate` should exit with 0, and `web` should become healthy.
-5. Add your domain to the `web` service, port 4100. Wait with this step for as long as the warning above is here.
+5. Add your domain to the `web` service, port 4100.
 
 ## Incidents and evidence
 

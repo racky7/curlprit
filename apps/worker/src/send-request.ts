@@ -1,6 +1,8 @@
 // Sends a check's request and reports what happened. No database access.
 import type { HttpConfig, RunErrorType } from '@curlprit/db/checks'
 
+import { RequestError, type RequestOptions, safeFetch } from './safe-fetch'
+
 const MAX_BODY_BYTES = 1024 * 1024
 const USER_AGENT = 'Curlprit/1.0'
 
@@ -30,7 +32,11 @@ export type RequestResult = {
  * Never throws because of the API: that is a `failure`. It does throw if the request can't be built,
  * which the API isn't to blame for.
  */
-export async function sendRequest(config: HttpConfig, timeoutMs: number): Promise<RequestResult> {
+export async function sendRequest(
+  config: HttpConfig,
+  timeoutMs: number,
+  options: RequestOptions = {},
+): Promise<RequestResult> {
   const headers = new Headers()
   for (const { name, value } of config.headers) headers.append(name, value)
   if (!headers.has('user-agent')) headers.set('user-agent', USER_AGENT)
@@ -48,15 +54,11 @@ export async function sendRequest(config: HttpConfig, timeoutMs: number): Promis
   // `fetch` resolves once the headers arrive. The same signal also stops a body that stalls after that.
   const signal = AbortSignal.timeout(timeoutMs)
   try {
-    const response = await fetch(config.url, {
-      method: config.method,
-      headers,
-      body: config.body?.content,
-      redirect: 'follow',
-      signal,
-      // Bun would otherwise reuse connections, hiding connection problems and skewing durations.
-      keepalive: false,
-    })
+    const response = await safeFetch(
+      config.url,
+      { method: config.method, headers, body: config.body?.content, signal },
+      options,
+    )
     head = { status: response.status, headers: Object.fromEntries(response.headers.entries()) }
     const cookieNames = response.headers.getSetCookie().map((cookie) => cookie.split('=', 1)[0])
     if (cookieNames.length > 0) {
@@ -93,8 +95,9 @@ export async function sendRequest(config: HttpConfig, timeoutMs: number): Promis
  * often use different codes for the same problem. Exported for tests.
  */
 export function describeFailure(error: unknown): RequestFailure {
+  if (error instanceof RequestError) return { type: error.type, message: error.message }
+
   const source = error instanceof Error && error.cause instanceof Error ? error.cause : error
-  const message = source instanceof Error ? source.message : ''
   const code =
     source instanceof Error && 'code' in source && typeof source.code === 'string'
       ? source.code
@@ -105,10 +108,6 @@ export function describeFailure(error: unknown): RequestFailure {
   }
   if (/CERT|SSL|TLS|UNABLE_TO_/.test(code)) {
     return { type: 'tls', message: `The secure connection failed (${code})` }
-  }
-  // Node gives redirect errors no code, only a message.
-  if (/redirect/i.test(code) || /redirect count|URL scheme/.test(message)) {
-    return { type: 'invalid_response', message: "The redirect couldn't be followed" }
   }
   if (/^Z_|^ERR__ERROR|zlib|brotli|zstd/i.test(code)) {
     return { type: 'invalid_response', message: "The response body couldn't be decompressed" }
