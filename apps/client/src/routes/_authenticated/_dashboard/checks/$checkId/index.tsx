@@ -32,8 +32,8 @@ function CheckOverviewPage() {
   const { period = '24h' } = Route.useSearch()
   return (
     <div className="flex flex-col gap-6">
-      <CheckStats checkId={checkId} period={period} />
       <LastRun checkId={checkId} />
+      <CheckStats checkId={checkId} period={period} />
     </div>
   )
 }
