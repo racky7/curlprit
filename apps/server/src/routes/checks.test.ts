@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
-import { afterAll, beforeEach, describe, expect, test } from 'vite-plus/test'
+import { afterAll, afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test'
 
 import { createDb, schema } from '@curlprit/db'
 import { insertTestUser, testDatabaseUrl } from '@curlprit/db/test-database'
@@ -71,6 +71,7 @@ test.each([
   ['DELETE', `/${MISSING_ID}`],
   ['GET', `/${MISSING_ID}/runs`],
   ['GET', `/${MISSING_ID}/runs/${MISSING_ID}`],
+  ['GET', `/${MISSING_ID}/stats`],
 ])('%s %s needs a session', async (method, path) => {
   const body = method === 'POST' || method === 'PATCH' ? input : undefined
   expect(await request(method, path, body, visitorApp)).toEqual({
@@ -387,6 +388,101 @@ describe('runs', () => {
     const query = `from=${minutesLater(1).toISOString()}&before=${minutesLater(3).toISOString()}`
     const { body } = await request('GET', `/${id}/runs?${query}`)
     expect(body.runs.map((run: { id: string }) => run.id)).toEqual([runs[2]?.id, runs[1]?.id])
+  })
+
+  describe('stats', () => {
+    beforeEach(() => {
+      // Only the date: the database connection needs real timers.
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T10:47:00Z') })
+    })
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    test('counts passed and failed runs per bar, oldest first', async () => {
+      const { id } = await createCheck()
+      const other = await createCheck()
+      const run = (
+        time: string,
+        status: 'passed' | 'failed' | 'error' | 'pending',
+        checkId = id,
+      ) => ({
+        checkId,
+        scheduledAt: new Date(time),
+        status,
+      })
+      await db.insert(schema.checkRun).values([
+        // Just before the first bar.
+        run('2025-12-31T10:59:59Z', 'failed'),
+        run('2025-12-31T11:00:00Z', 'passed'),
+        run('2026-01-01T10:29:59Z', 'failed'),
+        run('2026-01-01T10:30:00Z', 'passed'),
+        run('2026-01-01T10:31:00Z', 'passed'),
+        run('2026-01-01T10:32:00Z', 'failed'),
+        // Neither says anything about the API.
+        run('2026-01-01T10:33:00Z', 'error'),
+        run('2026-01-01T10:34:00Z', 'pending'),
+        run('2026-01-01T10:30:00Z', 'failed', other.id),
+      ])
+
+      const { status, body } = await request('GET', `/${id}/stats?period=24h`)
+      expect(status).toBe(200)
+      expect(body.bars).toHaveLength(48)
+      expect(body.bars[0]).toEqual({
+        startsAt: '2025-12-31T11:00:00.000Z',
+        endsAt: '2025-12-31T11:30:00.000Z',
+        passed: 1,
+        failed: 0,
+      })
+      expect(body.bars[1]).toMatchObject({ passed: 0, failed: 0 })
+      expect(body.bars[46]).toMatchObject({ passed: 0, failed: 1 })
+      expect(body.bars[47]).toEqual({
+        startsAt: '2026-01-01T10:30:00.000Z',
+        endsAt: '2026-01-01T11:00:00.000Z',
+        passed: 2,
+        failed: 1,
+      })
+    })
+
+    test.each([
+      ['7d', 42, '2025-12-25T12:00:00.000Z', '2026-01-01T12:00:00.000Z'],
+      ['30d', 30, '2025-12-03T00:00:00.000Z', '2026-01-02T00:00:00.000Z'],
+    ])('%s has %i bars', async (period, count, startsAt, endsAt) => {
+      const { id } = await createCheck()
+      const { bars } = (await request('GET', `/${id}/stats?period=${period}`)).body
+      expect(bars).toHaveLength(count)
+      expect(bars[0].startsAt).toBe(startsAt)
+      expect(bars.at(-1).endsAt).toBe(endsAt)
+    })
+
+    test('response times cover only passed runs in the period', async () => {
+      const { id } = await createCheck()
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      await db.insert(schema.checkRun).values([
+        // 1 to 100 ms.
+        ...Array.from({ length: 100 }, (_, index) => ({
+          checkId: id,
+          scheduledAt: minutesAgo(index),
+          status: 'passed' as const,
+          durationMs: index + 1,
+        })),
+        { checkId: id, scheduledAt: minutesAgo(200), status: 'failed', durationMs: 10_000 },
+        { checkId: id, scheduledAt: minutesAgo(2 * 24 * 60), status: 'passed', durationMs: 9_000 },
+      ])
+      const { body } = await request('GET', `/${id}/stats?period=24h`)
+      expect(body.responseTimes).toEqual({ p50: 50, p95: 95, p99: 99 })
+    })
+
+    test('response times are null without passed runs', async () => {
+      const { id } = await createCheck()
+      const { body } = await request('GET', `/${id}/stats?period=24h`)
+      expect(body.responseTimes).toEqual({ p50: null, p95: null, p99: null })
+    })
+
+    test('answers 404 for a missing check, and 400 for an unknown period', async () => {
+      expect((await request('GET', `/${MISSING_ID}/stats?period=24h`)).status).toBe(404)
+      expect((await request('GET', `/${MISSING_ID}/stats?period=1y`)).status).toBe(400)
+    })
   })
 
   test('returns one run with everything', async () => {

@@ -1,4 +1,4 @@
-import { Activity, Bell, Settings, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, Bell, Zap, type LucideIcon } from 'lucide-react'
 
 import type { FileRoutesByTo } from '@/routeTree.gen'
 
@@ -13,15 +13,12 @@ export interface NavItem {
   activeFor?: readonly string[]
 }
 
-/** Primary sidebar navigation: the pages used day to day, at the top. */
+/** Sidebar navigation: the pages used day to day. Settings is in the user menu, as Account. */
 export const navItems: NavItem[] = [
   { title: 'Dashboard', to: '/', icon: Activity, activeFor: ['/checks'] },
   { title: 'Incidents', to: '/incidents', icon: Zap },
   { title: 'Notifications', to: '/notifications', icon: Bell },
 ]
-
-/** Pinned to the sidebar footer, above the user menu (which also links to Settings › Account). */
-export const footerNavItems: NavItem[] = [{ title: 'Settings', to: '/settings', icon: Settings }]
 
 function isUnder(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix.replace(/\/$/, '')}/`)

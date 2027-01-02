@@ -18,7 +18,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { Session } from '@/lib/auth-client'
 
-import { footerNavItems, isNavActive, navItems, type NavItem } from '../nav'
+import { isNavActive, navItems, type NavItem } from '../nav'
 import UserMenu from './user-menu'
 
 function NavItemButton({ item }: { item: NavItem }) {
@@ -80,9 +80,6 @@ export default function AppSidebar({ user }: AppSidebarProps) {
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
-          {footerNavItems.map((item) => (
-            <NavItemButton key={item.to} item={item} />
-          ))}
           <SidebarMenuItem>
             <UserMenu user={user} />
           </SidebarMenuItem>

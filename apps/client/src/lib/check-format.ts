@@ -17,6 +17,11 @@ export function formatDuration(milliseconds: number): string {
   return `${milliseconds.toLocaleString('en')} ms`
 }
 
+/** The share of runs that passed. Rounded down, so it's only 100% if nothing failed. */
+export function formatUptime(passed: number, failed: number): string {
+  return `${Math.floor((passed * 10_000) / (passed + failed)) / 100}%`
+}
+
 /** How long something lasted, in its two largest units: "45s", "12m 5s", "3h 0m" or "2d 4h". */
 export function formatElapsed(from: string, to: string | number): string {
   // Never negative, even if the user's clock is behind the server's.
