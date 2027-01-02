@@ -1,4 +1,4 @@
-import { and, desc, eq, getTableColumns, gte, lt } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, gte, inArray, lt, sql } from 'drizzle-orm'
 
 import { schema, type Db } from '@curlprit/db'
 
@@ -49,4 +49,64 @@ export async function getRun(db: Db, userId: string, checkId: string, runId: str
     .innerJoin(check, eq(check.id, checkRun.checkId))
     .where(and(eq(check.userId, userId), eq(checkRun.checkId, checkId), eq(checkRun.id, runId)))
   return run
+}
+
+/** How each period is split into bars. */
+const UPTIME_PERIODS = {
+  '24h': { barCount: 48, barSeconds: 30 * 60 },
+  '7d': { barCount: 42, barSeconds: 4 * 60 * 60 },
+  '30d': { barCount: 30, barSeconds: 24 * 60 * 60 },
+}
+
+/**
+ * A check's passed and failed runs over a period, as equal bars, oldest first. Runs that ended in an
+ * `error` are left out: that is Curlprit's fault. Bars start at whole multiples of their length, so
+ * they stay in place as time passes, and the last one is still filling up.
+ */
+export async function getUptime(
+  db: Db,
+  userId: string,
+  checkId: string,
+  period: keyof typeof UPTIME_PERIODS,
+) {
+  const { barCount, barSeconds } = UPTIME_PERIODS[period]
+  const barMs = barSeconds * 1_000
+  const lastBarStart = Math.floor(Date.now() / barMs) * barMs
+  const firstBarStart = lastBarStart - (barCount - 1) * barMs
+
+  // The start of the bar that a run falls in.
+  const startsAt =
+    sql`date_bin(make_interval(secs => ${barSeconds}), ${checkRun.scheduledAt}, 'epoch')`
+      .mapWith(checkRun.scheduledAt)
+      .as('starts_at')
+  const counts = await db
+    .select({
+      startsAt,
+      passed: sql`count(*) filter (where ${checkRun.status} = 'passed')`.mapWith(Number),
+      failed: sql`count(*) filter (where ${checkRun.status} = 'failed')`.mapWith(Number),
+    })
+    .from(checkRun)
+    .innerJoin(check, eq(check.id, checkRun.checkId))
+    .where(
+      and(
+        eq(check.userId, userId),
+        eq(checkRun.checkId, checkId),
+        inArray(checkRun.status, ['passed', 'failed']),
+        gte(checkRun.scheduledAt, new Date(firstBarStart)),
+      ),
+    )
+    .groupBy(startsAt)
+
+  // The query returns nothing for a bar without runs, so build every bar here.
+  const countsByStart = new Map(counts.map((count) => [count.startsAt.getTime(), count]))
+  return Array.from({ length: barCount }, (_, index) => {
+    const start = firstBarStart + index * barMs
+    const count = countsByStart.get(start)
+    return {
+      startsAt: new Date(start),
+      endsAt: new Date(start + barMs),
+      passed: count?.passed ?? 0,
+      failed: count?.failed ?? 0,
+    }
+  })
 }

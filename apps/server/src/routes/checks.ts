@@ -8,7 +8,7 @@ import { invalidInput } from '../lib/invalid-input'
 import { requireSession, type SignedInEnv } from '../lib/require-session'
 import { validate } from '../lib/validate'
 import { createCheck, deleteCheck, getCheck, listChecks, updateCheck } from '../services/checks'
-import { getRun, listRuns } from '../services/runs'
+import { getRun, getUptime, listRuns } from '../services/runs'
 
 const params = validate('param', z.object({ id: z.uuid('Not a valid check id') }))
 const runParams = validate(
@@ -20,6 +20,7 @@ const time = z.iso
   .transform((value) => new Date(value))
   .optional()
 const runsQuery = validate('query', z.object({ from: time, before: time }))
+const uptimeQuery = validate('query', z.object({ period: z.enum(['24h', '7d', '30d']) }))
 const NOT_FOUND = { error: 'Check not found' }
 
 /** Takes the database so tests can pass their own. */
@@ -66,6 +67,12 @@ export function createChecksRoutes(db: Db) {
       const userId = c.get('userId')
       if (!(await getCheck(db, userId, id))) return c.json(NOT_FOUND, 404)
       return c.json(await listRuns(db, userId, id, c.req.valid('query')))
+    })
+    .get('/:id/uptime', params, uptimeQuery, async function handleGetUptime(c) {
+      const { id } = c.req.valid('param')
+      const userId = c.get('userId')
+      if (!(await getCheck(db, userId, id))) return c.json(NOT_FOUND, 404)
+      return c.json({ bars: await getUptime(db, userId, id, c.req.valid('query').period) })
     })
     .get('/:id/runs/:runId', runParams, async function handleGetRun(c) {
       const { id, runId } = c.req.valid('param')
