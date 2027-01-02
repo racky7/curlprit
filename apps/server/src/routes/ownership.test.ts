@@ -105,7 +105,7 @@ test.each<[string, (owned: Owned) => string, object?]>([
   ['PATCH', ({ checkId }) => `/checks/${checkId}`, { isActive: false }],
   ['GET', ({ checkId }) => `/checks/${checkId}/runs`],
   ['GET', ({ checkId, runId }) => `/checks/${checkId}/runs/${runId}`],
-  ['GET', ({ checkId }) => `/checks/${checkId}/uptime?period=24h`],
+  ['GET', ({ checkId }) => `/checks/${checkId}/stats?period=24h`],
   ['GET', ({ incidentId }) => `/incidents/${incidentId}`],
   // Last, as it works for my own.
   ['DELETE', ({ checkId }) => `/checks/${checkId}`],

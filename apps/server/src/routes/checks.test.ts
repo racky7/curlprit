@@ -71,7 +71,7 @@ test.each([
   ['DELETE', `/${MISSING_ID}`],
   ['GET', `/${MISSING_ID}/runs`],
   ['GET', `/${MISSING_ID}/runs/${MISSING_ID}`],
-  ['GET', `/${MISSING_ID}/uptime`],
+  ['GET', `/${MISSING_ID}/stats`],
 ])('%s %s needs a session', async (method, path) => {
   const body = method === 'POST' || method === 'PATCH' ? input : undefined
   expect(await request(method, path, body, visitorApp)).toEqual({
@@ -390,7 +390,7 @@ describe('runs', () => {
     expect(body.runs.map((run: { id: string }) => run.id)).toEqual([runs[2]?.id, runs[1]?.id])
   })
 
-  describe('uptime', () => {
+  describe('stats', () => {
     beforeEach(() => {
       // Only the date: the database connection needs real timers.
       vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-01-01T10:47:00Z') })
@@ -425,7 +425,7 @@ describe('runs', () => {
         run('2026-01-01T10:30:00Z', 'failed', other.id),
       ])
 
-      const { status, body } = await request('GET', `/${id}/uptime?period=24h`)
+      const { status, body } = await request('GET', `/${id}/stats?period=24h`)
       expect(status).toBe(200)
       expect(body.bars).toHaveLength(48)
       expect(body.bars[0]).toEqual({
@@ -449,15 +449,39 @@ describe('runs', () => {
       ['30d', 30, '2025-12-03T00:00:00.000Z', '2026-01-02T00:00:00.000Z'],
     ])('%s has %i bars', async (period, count, startsAt, endsAt) => {
       const { id } = await createCheck()
-      const { bars } = (await request('GET', `/${id}/uptime?period=${period}`)).body
+      const { bars } = (await request('GET', `/${id}/stats?period=${period}`)).body
       expect(bars).toHaveLength(count)
       expect(bars[0].startsAt).toBe(startsAt)
       expect(bars.at(-1).endsAt).toBe(endsAt)
     })
 
+    test('response times cover only passed runs in the period', async () => {
+      const { id } = await createCheck()
+      const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000)
+      await db.insert(schema.checkRun).values([
+        // 1 to 100 ms.
+        ...Array.from({ length: 100 }, (_, index) => ({
+          checkId: id,
+          scheduledAt: minutesAgo(index),
+          status: 'passed' as const,
+          durationMs: index + 1,
+        })),
+        { checkId: id, scheduledAt: minutesAgo(200), status: 'failed', durationMs: 10_000 },
+        { checkId: id, scheduledAt: minutesAgo(2 * 24 * 60), status: 'passed', durationMs: 9_000 },
+      ])
+      const { body } = await request('GET', `/${id}/stats?period=24h`)
+      expect(body.responseTimes).toEqual({ p50: 50, p95: 95, p99: 99 })
+    })
+
+    test('response times are null without passed runs', async () => {
+      const { id } = await createCheck()
+      const { body } = await request('GET', `/${id}/stats?period=24h`)
+      expect(body.responseTimes).toEqual({ p50: null, p95: null, p99: null })
+    })
+
     test('answers 404 for a missing check, and 400 for an unknown period', async () => {
-      expect((await request('GET', `/${MISSING_ID}/uptime?period=24h`)).status).toBe(404)
-      expect((await request('GET', `/${MISSING_ID}/uptime?period=1y`)).status).toBe(400)
+      expect((await request('GET', `/${MISSING_ID}/stats?period=24h`)).status).toBe(404)
+      expect((await request('GET', `/${MISSING_ID}/stats?period=1y`)).status).toBe(400)
     })
   })
 
