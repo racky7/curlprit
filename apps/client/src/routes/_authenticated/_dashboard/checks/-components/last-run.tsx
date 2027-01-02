@@ -9,7 +9,7 @@ import { runsQueryOptions } from '@/queries/runs'
 import NoRuns from '../../../-components/no-runs'
 import RunStatus from '../../../-components/run-status'
 
-/** How the check last did, until the overview has a chart. */
+/** How the check last did. */
 export default function LastRun({ checkId }: { checkId: string }) {
   const { data } = useSuspenseInfiniteQuery(runsQueryOptions(checkId))
   const runs = data.pages.flatMap((page) => page.runs)

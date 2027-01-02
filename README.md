@@ -38,6 +38,11 @@ before both.
 4. Deploy. `migrate` should exit with 0, and `web` should become healthy.
 5. Add your domain to the `web` service, port 4100.
 
+## Uptime
+
+A check's page shows its uptime over 24 hours, 7 days or 30 days: the share of its runs that passed. Runs that
+Curlprit itself couldn't finish don't count.
+
 ## Incidents and evidence
 
 A check opens an incident when 2 of its last 3 runs fail. Curlprit then compares the failure with the last

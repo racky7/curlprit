@@ -9,6 +9,7 @@ import {
   formatInterval,
   formatTime,
   formatTimeAgo,
+  formatUptime,
 } from './check-format'
 
 test.each([
@@ -79,4 +80,14 @@ test.each<[Assertion, string]>([
   [{ source: 'json', operator: 'matches', path: '$.id', value: '^a' }, '$.id matches /^a/'],
 ])('describes %j', (assertion, text) => {
   expect(describeAssertion(assertion)).toBe(text)
+})
+
+test.each([
+  [10, 0, '100%'],
+  [0, 3, '0%'],
+  [9_931, 69, '99.31%'],
+  // Rounded down: 100% means nothing failed.
+  [99_999, 1, '99.99%'],
+])('formats %i passed and %i failed as %s', (passed, failed, text) => {
+  expect(formatUptime(passed, failed)).toBe(text)
 })
